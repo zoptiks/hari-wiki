@@ -1,0 +1,3 @@
+packages: ["."]
+# This site opens people's private records, so nothing newer than a week gets in.
+minimumReleaseAge: 10080

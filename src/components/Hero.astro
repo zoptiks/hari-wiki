@@ -1,0 +1,261 @@
+---
+import clover from "../../public/examples/clover.hari?raw";
+import house from "../../public/examples/house.hari?raw";
+import matter from "../../public/examples/case.hari?raw";
+import keys from "../../public/examples/keys.json";
+
+import type { HariRecord } from "../reader/read.ts";
+
+/** One fact from each example file, and the lie someone might tell with it. */
+const DEMOS = [
+  { id: "cow", label: "A cow", file: "clover.hari", raw: clover, kind: "animal/identity", from: '"Clover"', to: '"Daisy"' },
+  { id: "house", label: "A house", file: "house.hari", raw: house, kind: "property/inspection", from: '"Water marks in the cellar"', to: '"Dry throughout"' },
+  { id: "case", label: "A legal case", file: "case.hari", raw: matter, kind: "case/filing", from: '"Scheduling order"', to: '"Dismissal"' },
+].map(({ raw, kind, ...demo }) => {
+  const { statements } = JSON.parse(raw) as HariRecord;
+  const signed = statements.find(({ statement }) =>
+    statement.predicateType.includes(`/${kind}/`),
+  );
+  if (!signed) throw new Error(`No ${kind} in ${demo.file}`);
+  // The facts first, so that a phone shows them. Order means nothing in JSON.
+  const { nonce, recordedAt, method, ...facts } = signed.statement.predicate;
+  const text = JSON.stringify({ ...facts, method, recordedAt, nonce }, null, 2);
+  return { ...demo, signed, text };
+});
+const first = DEMOS[0]!;
+---
+
+<div class="hero">
+  <div class="words">
+    <h1 id="_top" data-page-title>Records anyone can read, and nobody can quietly change</h1>
+    <p>
+      A <code>.hari</code> file holds the history of an animal, a property or a
+      legal case. It is plain JSON, and every fact in it is signed.
+    </p>
+    <p class="go">
+      <a class="button" href="/guides/start/">Read the guide</a>
+      <a class="button plain" href="/open/">Open a file</a>
+    </p>
+    <p class="draft">Version 0.1 is a draft. Don't rely on it for real records yet.</p>
+  </div>
+
+  <div class="tag" id="demo" data-demos={JSON.stringify(DEMOS)} data-keys={JSON.stringify(keys)}>
+    <div class="neck" aria-hidden="true"><span></span></div>
+    <div class="body">
+      <div class="tabs" role="group" aria-label="Example">
+        {DEMOS.map(({ id, label }, index) => (
+          <button type="button" data-demo={index} id={`demo-${id}`} aria-pressed={index === 0 ? "true" : "false"}>{label}</button>
+        ))}
+      </div>
+      <label for="demo-text">One fact from <span id="demo-file">{first.file}</span>. Change anything.</label>
+      <textarea id="demo-text" spellcheck="false" autocapitalize="off" autocomplete="off" rows="9">{first.text}</textarea>
+      <p class="verdict" id="demo-verdict" role="status">Signed by example-farm, and unchanged since.</p>
+      <div class="try">
+        <button type="button" id="demo-lie">Change a fact</button>
+        <button type="button" id="demo-layout">Change the layout</button>
+        <button type="button" id="demo-reset">Put it back</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .hero {
+    display: grid;
+    gap: 2.5rem clamp(2rem, 5vw, 5rem);
+    align-items: center;
+    padding: clamp(2rem, 5vw, 4.5rem) max(5vw, 1rem);
+    background: var(--tag);
+    color: var(--ink);
+  }
+  .hero > * {
+    min-width: 0;
+    max-width: 38rem;
+  }
+  h1 {
+    margin: 0;
+    color: var(--ink);
+    font-size: clamp(2.6rem, 1.4rem + 4.6vw, 4.75rem) !important;
+    line-height: 0.98;
+  }
+  .words p {
+    margin: 1.25rem 0 0;
+    max-width: 32rem;
+    font-size: 1.25rem;
+    line-height: 1.45;
+  }
+  .go {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .words .draft {
+    font-size: 1rem;
+  }
+  .tag {
+    width: 100%;
+    filter: drop-shadow(0 14px 0 rgb(23 21 15 / 18%));
+  }
+  .neck {
+    display: grid;
+    place-items: center;
+    width: 9.5rem;
+    height: 4.5rem;
+    margin: 0 auto -1px;
+    background: #fff;
+    clip-path: polygon(16% 0, 84% 0, 88% 60%, 100% 100%, 0 100%, 12% 60%);
+  }
+  .neck span {
+    width: 2rem;
+    height: 2rem;
+    border: 5px solid var(--ink);
+    border-radius: 50%;
+    background: var(--tag);
+  }
+  .body {
+    padding: 1.25rem clamp(1rem, 3vw, 1.75rem) 1.5rem;
+    border-radius: 1.25rem;
+    background: #fff;
+  }
+  button {
+    min-height: 2.75rem;
+    padding: 0.25rem 0.9rem;
+    border: 2px solid var(--ink);
+    background: #fff;
+    color: var(--ink);
+    font: 600 1rem/1.1 var(--sl-font);
+    cursor: pointer;
+  }
+  button:hover,
+  button[aria-pressed="true"] {
+    background: var(--ink);
+    color: #fff;
+  }
+  button:focus-visible,
+  textarea:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
+  }
+  .tabs,
+  .try {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  label {
+    display: block;
+    margin: 1rem 0 0.4rem;
+    font-size: 1rem;
+  }
+  textarea {
+    display: block;
+    width: 100%;
+    height: 15.5rem;
+    padding: 0.75rem;
+    border: 2px solid var(--ink);
+    border-radius: 0;
+    background: #fff;
+    color: var(--ink);
+    font: 1rem/1.5 var(--sl-font-mono);
+    resize: vertical;
+  }
+  .verdict {
+    margin: 0.9rem 0;
+    padding: 0.6rem 0.8rem;
+    background: var(--good);
+    color: #fff;
+    font-weight: 600;
+  }
+  .verdict[data-state="bad"] {
+    background: var(--bad);
+  }
+  .verdict[data-state="wait"] {
+    background: #5e5b50;
+  }
+  @media (min-width: 62rem) {
+    .hero {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 34rem);
+    }
+  }
+</style>
+
+<script>
+  import { parseStrict } from "../reader/json.ts";
+  import { checkSigned } from "../reader/read.ts";
+  import { signers } from "../reader/render.ts";
+  import type { Keys, Signed } from "../reader/read.ts";
+
+  interface Demo {
+    file: string;
+    from: string;
+    to: string;
+    text: string;
+    signed: Signed;
+  }
+
+  const get = <T extends HTMLElement>(id: string) =>
+    document.getElementById(id) as T;
+  const box = get("demo");
+  const demos = JSON.parse(box.dataset.demos ?? "[]") as Demo[];
+  const keys = JSON.parse(box.dataset.keys ?? "{}") as Keys;
+  const text = get<HTMLTextAreaElement>("demo-text");
+  const verdict = get("demo-verdict");
+  let demo = demos[0]!;
+  let turn = 0;
+
+  async function check() {
+    const mine = ++turn;
+    let state = "good";
+    let words: string;
+    try {
+      const predicate = parseStrict(text.value) as Record<string, unknown>;
+      const { signatures } = await checkSigned(
+        { ...demo.signed, statement: { ...demo.signed.statement, predicate } },
+        keys,
+      );
+      const result = signers({ signatures });
+      state = result.isBad ? "bad" : "good";
+      words = result.isBad
+        ? "Changed after it was signed. Don't trust this fact."
+        : `${result.text}, and unchanged since.`;
+    } catch (error) {
+      const isOld = error instanceof DOMException && error.name === "NotSupportedError";
+      state = "wait";
+      words = isOld
+        ? "This browser can't check Ed25519 signatures. Try a newer one."
+        : "This isn't valid JSON at the moment.";
+    }
+    if (mine !== turn) return;
+    verdict.dataset.state = state;
+    if (verdict.textContent !== words) verdict.textContent = words;
+  }
+  function show(value: string) {
+    text.value = value;
+    void check();
+  }
+
+  box.addEventListener("click", ({ target }) => {
+    if (!(target instanceof HTMLButtonElement) || !target.dataset.demo) return;
+    demo = demos[Number(target.dataset.demo)]!;
+    for (const button of box.querySelectorAll("[data-demo]")) {
+      button.setAttribute("aria-pressed", String(button === target));
+    }
+    get("demo-file").textContent = demo.file;
+    show(demo.text);
+  });
+  get("demo-lie").addEventListener("click", () =>
+    show(demo.text.replace(demo.from, demo.to)),
+  );
+  get("demo-layout").addEventListener("click", () =>
+    show(
+      JSON.stringify(
+        Object.fromEntries(
+          Object.entries(JSON.parse(demo.text) as object).reverse(),
+        ),
+      ).replaceAll(",", ", "),
+    ),
+  );
+  get("demo-reset").addEventListener("click", () => show(demo.text));
+  text.addEventListener("input", () => void check());
+  void check();
+</script>

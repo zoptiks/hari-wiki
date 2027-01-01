@@ -1,0 +1,27 @@
+---
+import Default from "@astrojs/starlight/components/Footer.astro";
+
+const isHome = Boolean(Astro.locals.starlightRoute.entry.data.hero);
+---
+
+{!isHome && <Default><slot /></Default>}
+<p class:list={["colophon", { isHome }]}>
+  Zoptiks maintains the format and this site. The words come from{" "}
+  <a href="https://github.com/zoptiks/hari">zoptiks/hari</a>, where anyone can
+  suggest a change. Licensed under Apache 2.0.
+</p>
+
+<style>
+  .colophon {
+    margin: 2.5rem 0 1rem;
+    color: var(--sl-color-gray-3);
+    font-size: 0.9375rem;
+  }
+  .colophon a {
+    color: inherit;
+  }
+  .isHome {
+    margin: 0;
+    padding: 2rem max(5vw, 1rem);
+  }
+</style>

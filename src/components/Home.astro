@@ -1,0 +1,174 @@
+---
+import keys from "../../public/examples/keys.json";
+import house from "../../public/examples/house.hari?raw";
+import schemas from "../generated/schemas.json";
+import { gistOf, titleOf } from "../reader/describe.ts";
+import { LEVELS, readRecord } from "../reader/read.ts";
+import { signers } from "../reader/render.ts";
+
+const { facts } = await readRecord(JSON.parse(house), keys, schemas);
+const shown = facts.filter(({ kind }) => kind.startsWith("property/"));
+const MEANINGS = [
+  "Nobody you know signed it.",
+  "One known party says so.",
+  "A second party agrees.",
+  "Someone qualified says so: a vet, a court, a registry.",
+  "A laboratory settled it, on a sample tied to this animal.",
+];
+const LINKS = [
+  { href: "/guides/make/", title: "Make a record", text: "Write and sign one in JavaScript, with one library." },
+  { href: "/guides/read/", title: "Read one in your app", text: "Check the signatures, in JavaScript or Python." },
+  { href: "/reference/", title: "Look up a kind of fact", text: "All 34, with every field and a schema for each." },
+  { href: "/spec/", title: "Read the specification", text: "How it works, and what a signature doesn't prove." },
+];
+---
+
+<div class="not-content">
+  <section class="trust">
+    <div>
+      <h2>Each fact shows who stands behind it</h2>
+      <p>
+        This is a made-up house. The owner says it has never flooded. The
+        inspector disagrees, and both stay on the record.
+      </p>
+      <ol class="facts">
+        {shown.map((fact) => (
+          <li>
+            <div class="fact">
+              <b>{titleOf(fact.kind)}</b>
+              <span class="gist">{gistOf(fact.kind, fact.predicate)}</span>
+              <span class="who">{signers(fact).text}{fact.isDisputed && <>. <span class="bad">Disputed by example-inspector</span></>}</span>
+              <span class="level">
+                <span class="bar" aria-hidden="true">{[1, 2, 3, 4].map((level) => <i class:list={{ on: level <= fact.level }} />)}</span>
+                {fact.level}, {LEVELS[fact.level]}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <p><a class="button plain" href="/open/?file=house">Open the whole file</a></p>
+    </div>
+    <div>
+      <h2>Five levels of trust</h2>
+      <p>
+        Your app works the level out from the signatures and its own list of
+        people it trusts. A file can't claim one for itself.
+      </p>
+      <ol class="levels" reversed>
+        {LEVELS.map((name, level) => ({ name, level, meaning: MEANINGS[level] })).reverse().map(({ name, level, meaning }) => (
+          <li style={`--level:${level}`}>
+            <b>{level}</b><span><strong>{name}</strong>{meaning}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  <section class="links">
+    <h2>Start building</h2>
+    <ul>
+      {LINKS.map(({ href, title, text }) => (
+        <li><a href={href}><b>{title}</b><span>{text}</span></a></li>
+      ))}
+    </ul>
+  </section>
+</div>
+
+<style>
+  section {
+    padding: clamp(2.5rem, 6vw, 5rem) max(5vw, 1rem);
+  }
+  h2 {
+    margin: 0;
+    color: var(--sl-color-white);
+    font-size: clamp(2rem, 1.5rem + 2vw, 3rem);
+    font-weight: 700;
+    line-height: 1.02;
+  }
+  p {
+    margin: 0.9rem 0 1.5rem;
+    max-width: 34rem;
+    font-size: 1.125rem;
+  }
+  .button {
+    margin-top: 0.25rem;
+    color: var(--sl-color-white);
+  }
+  .button:hover {
+    background: var(--tag);
+    color: var(--ink);
+  }
+  .trust {
+    display: grid;
+    gap: 3.5rem clamp(2rem, 6vw, 6rem);
+  }
+  .trust > * {
+    min-width: 0;
+  }
+  .levels {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .levels li {
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    align-items: center;
+    min-height: 4rem;
+    margin: 0;
+    padding: 0.5rem 1rem;
+    background: color-mix(in srgb, var(--tag) calc(var(--level) * 25%), #edebe4);
+    color: var(--ink);
+  }
+  .levels b {
+    font: 700 2.25rem/1 var(--font-title);
+  }
+  .levels strong {
+    display: block;
+    font-size: 1.125rem;
+  }
+  .links {
+    background: var(--ink);
+    color: #fffdf5;
+  }
+  .links h2 {
+    color: var(--tag);
+  }
+  .links ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 0 2.5rem;
+    margin: 1.5rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .links a {
+    display: block;
+    height: 100%;
+    padding: 1.1rem 0;
+    border-top: 2px solid var(--tag);
+    color: inherit;
+    text-decoration: none;
+  }
+  .links a b {
+    display: block;
+    font: 600 1.6rem/1.1 var(--font-title);
+  }
+  .links a span {
+    display: block;
+    margin-top: 0.35rem;
+    color: #cfcbbd;
+  }
+  .links a:hover b {
+    text-decoration: underline;
+    text-decoration-color: var(--tag);
+    text-underline-offset: 4px;
+  }
+  @media (min-width: 62rem) {
+    .trust {
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    }
+  }
+</style>

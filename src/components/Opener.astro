@@ -1,0 +1,420 @@
+---
+const EXAMPLES = [
+  { name: "clover", label: "The cow" },
+  { name: "house", label: "The house" },
+  { name: "case", label: "The case" },
+];
+---
+
+<div class="not-content" id="opener">
+  <p>Your file stays on this device. The page reads it here and sends nothing.</p>
+
+  <div class="drop" id="drop">
+    <p>Drop a <code>.hari</code> or <code>.hari.zip</code> here</p>
+    <label class="button" for="file">Choose a file</label>
+    <input class="sr-only" type="file" id="file" accept=".hari,.zip,.json" />
+  </div>
+  <p class="examples">
+    Or try an example:
+    {EXAMPLES.map(({ name, label }) => <button type="button" data-example={name}>{label}</button>)}
+  </p>
+
+  <p class="error" id="error" role="alert" hidden></p>
+  <div id="result" aria-live="polite" tabindex="-1"></div>
+
+  <details class="keys">
+    <summary>Keys you know</summary>
+    <p>
+      A signature means something only if you know whose key made it. This page
+      knows the made-up signers in the example files, and nobody else. Add a
+      <code>keys.json</code> to check a real one.
+      <a href="/guides/trust/">How that works</a>
+    </p>
+    <label class="button plain" for="keys">Add keys.json</label>
+    <input class="sr-only" type="file" id="keys" accept=".json" />
+    <p id="keys-status" role="status"></p>
+  </details>
+</div>
+
+<style is:global>
+  #opener > * + * {
+    margin-top: 1.25rem;
+  }
+  #opener :is(p, h2, h3, dl, dd) {
+    margin: 0;
+  }
+  #opener .drop {
+    display: grid;
+    justify-items: center;
+    gap: 0.9rem;
+    padding: clamp(1.75rem, 5vw, 3rem) 1rem;
+    background: var(--tag);
+    color: var(--ink);
+    text-align: center;
+  }
+  #opener .drop p {
+    font: 600 clamp(1.5rem, 1.1rem + 2vw, 2.1rem) / 1.1 var(--font-title);
+  }
+  #opener .drop code {
+    font-family: inherit;
+  }
+  #opener .drop.over {
+    outline: 4px dashed var(--ink);
+    outline-offset: -12px;
+  }
+  #opener input:focus-visible {
+    outline: none;
+  }
+  #opener .drop:has(input:focus-visible) .button,
+  #opener .keys:has(input:focus-visible) .button {
+    outline: 3px solid currentcolor;
+    outline-offset: 3px;
+  }
+  #opener .examples {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  #opener .examples button {
+    min-height: 2.75rem;
+    padding: 0 0.9rem;
+    border: 2px solid var(--sl-color-gray-4);
+    background: transparent;
+    color: var(--sl-color-white);
+    font: 600 1rem var(--sl-font);
+    cursor: pointer;
+  }
+  #opener .examples button:hover {
+    background: var(--tag);
+    color: var(--ink);
+  }
+  #opener .error {
+    padding: 0.8rem 1rem;
+    background: var(--bad);
+    color: #fff;
+    font-weight: 600;
+  }
+  #opener #result:focus {
+    outline: none;
+  }
+  #opener #result > * + * {
+    margin-top: 1.25rem;
+  }
+  #opener h2 {
+    padding-top: 1rem;
+    color: var(--sl-color-white);
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.05;
+  }
+  #opener .id {
+    color: var(--sl-color-gray-3);
+    font: 0.875rem/1.5 var(--sl-font-mono);
+    overflow-wrap: anywhere;
+  }
+  #opener .problems {
+    margin: 0;
+    padding: 0.8rem 1rem 0.8rem 2.2rem;
+    border: 2px solid var(--bad-text);
+  }
+  #opener .facts summary {
+    position: relative;
+    padding-inline-start: 1.5rem;
+    cursor: pointer;
+    list-style: none;
+  }
+  #opener .facts summary::-webkit-details-marker {
+    display: none;
+  }
+  #opener .facts summary::before {
+    content: "";
+    position: absolute;
+    inset: 1.15rem auto auto 0.1rem;
+    width: 0.5rem;
+    height: 0.5rem;
+    border: solid var(--sl-color-gray-3);
+    border-width: 0 2px 2px 0;
+    rotate: -45deg;
+  }
+  #opener .facts details[open] > summary::before {
+    rotate: 45deg;
+  }
+  #opener .facts summary:focus-visible {
+    outline: 3px solid var(--sl-color-white);
+  }
+  #opener .more {
+    padding: 0 0 1rem 1.5rem;
+  }
+  #opener .more dl {
+    display: grid;
+    grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
+    gap: 0.3rem 1rem;
+  }
+  #opener .more dt {
+    color: var(--sl-color-gray-3);
+  }
+  #opener .more dd {
+    overflow-wrap: anywhere;
+  }
+  #opener .more pre {
+    margin: 0.9rem 0 0;
+    padding: 0.9rem;
+    overflow-x: auto;
+    background: var(--sl-color-gray-6);
+    font: 0.875rem/1.5 var(--sl-font-mono);
+  }
+  #opener .keys {
+    padding-top: 1rem;
+    border-top: 1px solid var(--sl-color-gray-5);
+  }
+  #opener .keys summary {
+    min-height: 2.75rem;
+    font: 600 1.4rem/2.75rem var(--font-title);
+    cursor: pointer;
+  }
+  #opener .keys p {
+    margin-bottom: 1rem;
+  }
+  #opener .keys a {
+    color: var(--sl-color-white);
+  }
+  #opener .keys .button:hover {
+    background: var(--tag);
+    color: var(--ink);
+  }
+</style>
+
+<script>
+  import { fieldsOf, gistOf, sentence, textOf } from "../reader/describe.ts";
+  import { openFile } from "../reader/file.ts";
+  import { parseStrict } from "../reader/json.ts";
+  import { readRecord } from "../reader/read.ts";
+  import { element, factRow } from "../reader/render.ts";
+  import type { OpenedFile } from "../reader/file.ts";
+  import type { Fact, Keys, KnownKey, Reading, Schemas } from "../reader/read.ts";
+
+  const get = <T extends HTMLElement>(id: string) =>
+    document.getElementById(id) as T;
+  const result = get("result");
+  const error = get("error");
+  const drop = get("drop");
+
+  let keys: Keys = {};
+  let current: { name: string; file: OpenedFile } | null = null;
+  const load = (path: string) =>
+    fetch(path).then((response) => {
+      if (!response.ok) throw new Error("Part of this page didn't load. Try again.");
+      return response;
+    });
+  const ready = Promise.all([
+    load("/examples/keys.json").then((response) => response.json() as Promise<Keys>),
+    import("../generated/schemas.json").then((module) => module.default as Schemas),
+  ]);
+  // Shown when a file is opened, not before.
+  ready.catch(() => undefined);
+
+  const ABOUT: Record<string, string> = {
+    animal: "An animal",
+    property: "A property",
+    case: "A legal case",
+  };
+  /** The best name the record has for its subject. */
+  function nameOf({ vocabulary, facts }: Reading): string {
+    const from = (kind: string) =>
+      facts.find((fact) => fact.kind === kind && !fact.isRetracted);
+    const identity = from("animal/identity")?.predicate.callName;
+    const caption = from("case/caption")?.predicate.title;
+    const place = from("property/location");
+    return textOf(
+      identity ??
+        caption ??
+        (place && gistOf(place.kind, place.predicate)) ??
+        ABOUT[vocabulary] ??
+        "A record",
+    );
+  }
+
+  const count = (many: number, one: string, more: string) =>
+    `${many} ${many === 1 ? one : more}`;
+
+  function details(fact: Fact, file: OpenedFile): HTMLElement {
+    const list = element("dl");
+    const add = (name: string, text: string, className = "") =>
+      list.append(element("dt", "", name), element("dd", className, text));
+    for (const { name, text } of fieldsOf(fact.predicate)) add(name, text);
+    for (const name of ["occurredOn", "occurredAt", "note", "marks", "method", "recordedAt"]) {
+      if (fact.predicate[name] !== undefined) {
+        add(sentence(name), textOf(fact.predicate[name]));
+      }
+    }
+    const attached = fact.predicate.attachments;
+    for (const item of Array.isArray(attached) ? attached : []) {
+      const { name, sha256 } = item as { name: string; sha256: string };
+      const isHere = file.attachments.has(sha256);
+      add(
+        "Attachment",
+        isHere
+          ? `${name}, packed in this file and unchanged`
+          : file.isPacked
+            ? `${name}, missing from this file or changed`
+            : `${name}, not included in a plain .hari`,
+        !isHere && file.isPacked ? "bad" : "",
+      );
+    }
+    add("Fingerprint", fact.digest);
+    return element(
+      "div",
+      "more",
+      list,
+      element("pre", "", JSON.stringify(fact.predicate, null, 2)),
+    );
+  }
+
+  function show(name: string, file: OpenedFile, reading: Reading) {
+    const facts = element("ol", "facts");
+    for (const fact of reading.facts) {
+      facts.append(
+        element(
+          "li",
+          "",
+          element(
+            "details",
+            "",
+            element("summary", "", factRow(fact)),
+            details(fact, file),
+          ),
+        ),
+      );
+    }
+    const about = [
+      ABOUT[reading.vocabulary] ?? reading.vocabulary,
+      count(reading.facts.length, "fact", "facts"),
+      reading.withheld > 0
+        ? `${count(reading.withheld, "fact", "facts")} left out of this copy`
+        : "",
+    ].filter(Boolean);
+    const parts: HTMLElement[] = [
+      element("h2", "", nameOf(reading)),
+      element("p", "", `${about.join(". ")}. From ${name}.`),
+      element("p", "id", reading.id),
+    ];
+    const isStranger = reading.facts.every(({ signatures }) =>
+      signatures.every(({ check }) => check === "unknown-key"),
+    );
+    if (isStranger) {
+      parts.push(
+        element("p", "", "This page knows none of the keys used here, so it can't tell you who signed these facts. Add them under “Keys you know”."),
+      );
+      document.querySelector<HTMLDetailsElement>("#opener .keys")!.open = true;
+    }
+    if (reading.problems.length > 0) {
+      parts.push(
+        element(
+          "ul",
+          "problems",
+          ...reading.problems.map(({ statement, reason }) =>
+            element("li", "", `Statement ${statement} was left out. ${reason}`),
+          ),
+        ),
+      );
+    }
+    result.replaceChildren(...parts, facts);
+  }
+
+  function fail(reason: unknown) {
+    const isOld = reason instanceof DOMException && reason.name === "NotSupportedError";
+    error.textContent = isOld
+      ? "This browser can't check Ed25519 signatures. Try a newer one."
+      : reason instanceof Error
+        ? reason.message
+        : "This file can't be opened.";
+    error.hidden = false;
+    result.replaceChildren();
+  }
+
+  async function display() {
+    if (!current) return;
+    const { name, file } = current;
+    const [exampleKeys, schemas] = await ready;
+    const reading = await readRecord(file.record, { ...exampleKeys, ...keys }, schemas);
+    error.hidden = true;
+    show(name, file, reading);
+  }
+
+  async function open(name: string, source: Promise<ArrayBuffer>) {
+    try {
+      current = { name, file: await openFile(new Uint8Array(await source)) };
+      await display();
+      result.focus({ preventScroll: true });
+      result.scrollIntoView({ block: "nearest" });
+    } catch (reason) {
+      current = null;
+      fail(reason);
+    }
+  }
+  const openLocal = (file: File | undefined) => {
+    if (file) void open(file.name, file.arrayBuffer());
+  };
+  const openExample = (name: string) => {
+    void open(
+      `${name}.hari.zip`,
+      load(`/examples/${name}.hari.zip`).then((response) => response.arrayBuffer()),
+    );
+  };
+
+  const input = get<HTMLInputElement>("file");
+  input.addEventListener("change", () => {
+    openLocal(input.files?.[0]);
+    // So that choosing the same file again, after an edit, opens it again.
+    input.value = "";
+  });
+  for (const type of ["dragenter", "dragover"]) {
+    addEventListener(type, (event) => {
+      event.preventDefault();
+      drop.classList.add("over");
+    });
+  }
+  addEventListener("dragleave", (event) => {
+    if (!event.relatedTarget) drop.classList.remove("over");
+  });
+  addEventListener("drop", (event) => {
+    event.preventDefault();
+    drop.classList.remove("over");
+    openLocal(event.dataTransfer?.files[0]);
+  });
+  document.querySelector("#opener .examples")!.addEventListener("click", ({ target }) => {
+    if (target instanceof HTMLButtonElement && target.dataset.example) {
+      openExample(target.dataset.example);
+    }
+  });
+
+  const isKey = (value: unknown): value is KnownKey => {
+    const key = value as KnownKey | null;
+    return (
+      typeof key?.publicKey === "string" &&
+      /^[A-Za-z0-9+/]{43}=$/.test(key.publicKey) &&
+      typeof key.party === "string" &&
+      Array.isArray(key.roles)
+    );
+  };
+  const keyInput = get<HTMLInputElement>("keys");
+  keyInput.addEventListener("change", async () => {
+    const status = get("keys-status");
+    try {
+      const added = parseStrict((await keyInput.files?.[0]?.text()) ?? "") as object;
+      if (!Object.values(added).length || !Object.values(added).every(isKey)) {
+        throw new Error("not keys");
+      }
+      keys = { ...keys, ...(added as Keys) };
+      status.textContent = `Added ${count(Object.keys(added).length, "key", "keys")}. They are forgotten when you leave this page.`;
+      await display().catch(fail);
+    } catch {
+      status.textContent = "That isn't a keys.json file.";
+    }
+    keyInput.value = "";
+  });
+
+  const asked = new URLSearchParams(location.search).get("file");
+  if (asked && ["clover", "house", "case"].includes(asked)) openExample(asked);
+</script>

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.astro/
+.venv/
+.DS_Store
+# Copied from zoptiks/hari by `pnpm sync`.
+.spec/
+src/generated/
+src/content/docs/spec.md
+src/content/docs/glossary.md
+src/content/docs/governance.md
+src/content/docs/reference/
+public/examples/
+public/schema/

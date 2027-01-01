@@ -1,0 +1,48 @@
+---
+title: Read one in your app
+description: Check the signatures in a .hari file, in JavaScript or Python.
+---
+
+import { Code, Tabs, TabItem } from "@astrojs/starlight/components";
+import js from "../../../../examples/check.mjs?raw";
+import py from "../../../../examples/check.py?raw";
+
+To get at the facts, parse the file as JSON and go through `statements`. To
+know whether to believe them, check the signatures too.
+
+Try it on [clover.hari](/examples/clover.hari), with the example signers'
+[keys.json](/examples/keys.json).
+
+<Tabs syncKey="language">
+  <TabItem label="Python">
+    <Code code={py} lang="python" title="check.py" />
+  </TabItem>
+  <TabItem label="JavaScript">
+    <Code code={js} lang="js" title="check.mjs" />
+  </TabItem>
+</Tabs>
+
+It should print:
+
+```txt
+core/genesis/v0.1 signed by example-farm
+animal/identity/v0.1 signed by example-farm
+core/identifier/v0.1 signed by example-farm
+animal/health/v0.1 signed by example-vet
+```
+
+## What a full reader adds
+
+These samples check signatures and nothing more. Before you say that your app
+supports `.hari`, it also has to:
+
+- **Refuse a repeated field.** The Python sample does. JavaScript's
+  `JSON.parse` keeps the last one without a word, so you need a stricter
+  parser. [This site's](https://github.com/zoptiks/hari-wiki/blob/main/src/reader/json.ts)
+  is short, and free to copy.
+- **Check the fields** of each fact against the schema for its kind.
+- **Work out trust levels**, and show what was disputed, taken back or left
+  out. See [who to trust](/guides/trust/).
+- **Give the published answers** for every [example file](/examples/).
+
+[How it is run](/governance/) has the whole list.

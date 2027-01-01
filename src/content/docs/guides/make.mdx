@@ -1,0 +1,48 @@
+---
+title: Make your first record
+description: Write and sign a .hari file about a dog, in JavaScript.
+---
+
+import { Code, Steps } from "@astrojs/starlight/components";
+import make from "../../../../examples/make.mjs?raw";
+
+You need [Node.js](https://nodejs.org) 20 or later.
+
+<Steps>
+
+1. In an empty folder, install the one library it uses. It writes JSON in the
+   exact form that gets signed.
+
+   ```sh
+   npm install canonicalize
+   ```
+
+2. Save this as `make.mjs`.
+
+   <Code code={make} lang="js" title="make.mjs" />
+
+3. Run it.
+
+   ```sh
+   node make.mjs
+   ```
+
+</Steps>
+
+You now have `biscuit.hari`, a signed record, and `keys.json`, the public half
+of your key. [Open the file here](/open/) and add `keys.json` under "Keys you
+know". Each fact should say it was claimed by you.
+
+Then open `biscuit.hari` in a text editor, change the name, and load it again.
+
+## Before you build on this
+
+- **Keep the private key.** This script throws its key away when it ends, so
+  nobody can add to Biscuit's record as the same signer. A real app stores it.
+- **Never edit a signed fact.** To correct one, add a
+  [retraction](/reference/core/retraction/) and say it again.
+- **Keep names out.** A person's name goes in
+  [`core/party`](/reference/core/party/) and nowhere else, so that it can be
+  left out of a copy.
+- **Check your facts first.** Each kind has a JSON Schema, linked from
+  [its page](/reference/).
