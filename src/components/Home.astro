@@ -20,11 +20,14 @@ const MEANINGS = [
   "Someone qualified says so: a vet, a court, a registry.",
   "A laboratory settled it, on a sample tied to this animal.",
 ];
+const vocabCount = reference.length;
 const LINKS = [
-  { href: "/guides/make/", title: "Make a record", text: "Write and sign one in JavaScript, with one library." },
-  { href: "/guides/read/", title: "Read one in your app", text: "Check the signatures, in JavaScript or Python." },
-  { href: "/reference/", title: "Look up a kind of fact", text: `All ${kindCount}, with every field and a schema for each.` },
-  { href: "/spec/", title: "Read the specification", text: "How it works, and what a signature doesn't prove." },
+  { href: "/guides/architecture/", title: "How .hari works", text: "Envelope anatomy, DSSEv1 + RFC 8785 signing, .hari.zip bundles, and links." },
+  { href: "/guides/vocabularies/", title: `${vocabCount} vocabularies`, text: `Explore core plus 19 domains (${kindCount} kinds) and external codes.` },
+  { href: "/guides/keys-and-lifecycle/", title: "Keys & checkpoints", text: "Key rotation, compromise timestamps, statusCheck, and silent-omission proofs." },
+  { href: "/guides/privacy/", title: "Privacy & commitments", text: "Keep PII in core/party, prevent credential swapping, and redact safely." },
+  { href: "/guides/make/", title: "Make & read records", text: "Write, sign, and verify .hari files in JavaScript, Python, or the CLI." },
+  { href: "/examples/", title: "22 example files", text: "Open signed .hari.zip records from every domain right in your browser." },
 ];
 ---
 
@@ -194,7 +197,7 @@ const LINKS = [
   }
   .dk-card-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
     gap: 1.25rem;
     margin: 1.75rem 0 0;
     padding: 0;

@@ -1,40 +1,70 @@
 ---
 title: Share part of a record
-description: Leave facts out of a copy without breaking the rest, and without giving away what is missing.
+description: Leave facts out of a copy without breaking the rest, without giving away what is missing, and without triggering false checkpoint alarms.
 ---
 
-Each fact is signed on its own, so you can leave some out and the others still
-check out. To make a copy:
+Each fact is signed on its own, so a holder can share some statements and leave
+others out while every remaining signature still checks out.
 
-1. Take the statements you want to keep. Always keep the first: without it, the
-   record has no id.
-2. Put the fingerprint of each one you left out in `withheld`.
-3. Pack only the photos and documents that the remaining statements name.
+## How to make a partial copy
 
-The person you give it to sees how many facts are missing, not what they were.
+1. Take the statements you want to keep. Always keep statement 1
+   ([`core/genesis`](/reference/core/genesis/)): without it, the record has no
+   `id`.
+2. Put the SHA-256 digest of each omitted statement in the top-level `withheld`
+   array.
+3. Pack only the attachments that the remaining statements name.
+
+The recipient sees how many facts are missing, not what they were.
 
 ## Leave out what gives it away
 
-What remains can point to what you removed. Leave these out as well:
+What remains can leak information about what you removed. Exclude these too:
 
-- every endorsement, file check and change of custody that is about a fact you
-  left out;
-- earlier versions of it, and the retractions between them;
-- a fact whose retraction you left out, or it will look as if it still stands;
-- the name of anyone that nothing else in the copy mentions.
+- every endorsement, file check, and custody entry pointing at an omitted
+  statement;
+- earlier versions of an omitted statement, and the retractions between them;
+- an original statement whose retraction you left out, or it will look as if it
+  still stands;
+- any [`core/party`](/reference/core/party/) statement for someone nothing else
+  in the copy mentions;
+- any statement your app doesn't recognize, because you can't tell what it says.
 
-If your app can't read a statement, leave it out. You can't tell what it says.
+## Checkpoints and `withheld`
 
-## Legal cases
+If a signer appended a [`core/checkpoint`](/reference/core/checkpoint/) to the
+record, listing omitted digests in `withheld` is not optional: a reader compares
+the checkpoint's `statementCount` against the signer's remaining statements plus
+`withheld`.
 
-Case facts can be marked `privileged`, `confidential` or `work_product`. A copy
-for the other side starts by leaving out everything `privileged` or
-`work_product`, and everything that refers to it.
+- **Honest redaction:** Every omitted statement's digest appears in `withheld`.
+  The checkpoint passes, and the recipient knows facts were intentionally left
+  out.
+- **Silent omission:** Dropping a statement without listing it in `withheld`
+  causes the checkpoint check to fail.
+
+See [Keys, rotation & checkpoints](/guides/keys-and-lifecycle/) for details.
+
+## Sharing across sensitive domains
+
+Many vocabularies use `marks` (`privileged`, `work_product`, `confidential`) so
+export tools can build safe default copies:
+
+| Domain | Typical partial copy |
+| --- | --- |
+| **Legal cases (`case`)** | Exclude everything marked `privileged` or `work_product` (and anything referencing it) when producing for opposing counsel. |
+| **Valuables (`valuable`)** | Share lab authentication and provenance with a buyer while withholding `valuable/valuation` (marked `confidential`) and past owners' `core/party` names. |
+| **Education (`education`)** | Share a degree (`education/credential`) and license with an employer while withholding individual `education/coursework` or `education/standing`. |
+| **Health (`health`)** | Share allergies, immunizations, and active medications with a new clinic while withholding sensitive `health/condition` entries. |
+| **Media (`media`)** | Publish capture hashes, C2PA summaries, and verifications openly while withholding `media/source` entries marked `privileged`. |
+| **Estates (`estate`)** | Give each beneficiary only their own `estate/distribution` and linked asset records. |
 
 :::danger
-The marks don't read the text. An unmarked note that quotes a privileged letter
-goes out with the rest, and a copy can't be called back. Have a person check it
-before you send it.
+Marks do not read free text. An unmarked `note` that quotes a privileged letter
+or confidential diagnosis still goes out with the rest, and a shared copy cannot
+be recalled. Have a person review partial copies before sending them.
 :::
 
-[The specification](/spec/#leaving-something-out) has the exact rules.
+See [Privacy & holder commitments](/guides/privacy/) for identity binding and
+PII isolation, and [The specification](/spec/#leaving-something-out) for the
+normative redaction rules.
