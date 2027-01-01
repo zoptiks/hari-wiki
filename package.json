@@ -20,6 +20,7 @@
     "@cfworker/json-schema": "4.1.9",
     "@fontsource/barlow": "5.3.1",
     "@fontsource/barlow-condensed": "5.3.1",
+    "@fontsource/inter": "^6.0.0",
     "@fontsource/spline-sans-mono": "5.3.1",
     "astro": "7.5.3",
     "canonicalize": "5.1.0",

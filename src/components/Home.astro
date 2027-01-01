@@ -2,12 +2,17 @@
 import keys from "../../public/examples/keys.json";
 import house from "../../public/examples/house.hari?raw";
 import schemas from "../generated/schemas.json";
+import reference from "../generated/reference.json";
 import { gistOf, titleOf } from "../reader/describe.ts";
 import { LEVELS, readRecord } from "../reader/read.ts";
 import { signers } from "../reader/render.ts";
 
 const { facts } = await readRecord(JSON.parse(house), keys, schemas);
 const shown = facts.filter(({ kind }) => kind.startsWith("property/"));
+const kindCount = reference.reduce(
+  (sum: number, group: { items: unknown[] }) => sum + group.items.length,
+  0,
+);
 const MEANINGS = [
   "Nobody you know signed it.",
   "One known party says so.",
@@ -18,156 +23,220 @@ const MEANINGS = [
 const LINKS = [
   { href: "/guides/make/", title: "Make a record", text: "Write and sign one in JavaScript, with one library." },
   { href: "/guides/read/", title: "Read one in your app", text: "Check the signatures, in JavaScript or Python." },
-  { href: "/reference/", title: "Look up a kind of fact", text: "All 34, with every field and a schema for each." },
+  { href: "/reference/", title: "Look up a kind of fact", text: `All ${kindCount}, with every field and a schema for each.` },
   { href: "/spec/", title: "Read the specification", text: "How it works, and what a signature doesn't prove." },
 ];
 ---
 
-<div class="not-content">
-  <section class="trust">
-    <div>
-      <h2>Each fact shows who stands behind it</h2>
-      <p>
-        This is a made-up house. The owner says it has never flooded. The
-        inspector disagrees, and both stay on the record.
-      </p>
-      <ol class="facts">
-        {shown.map((fact) => (
-          <li>
-            <div class="fact">
-              <b>{titleOf(fact.kind)}</b>
-              <span class="gist">{gistOf(fact.kind, fact.predicate)}</span>
-              <span class="who">{signers(fact).text}{fact.isDisputed && <>. <span class="bad">Disputed by example-inspector</span></>}</span>
-              <span class="level">
-                <span class="bar" aria-hidden="true">{[1, 2, 3, 4].map((level) => <i class:list={{ on: level <= fact.level }} />)}</span>
-                {fact.level}, {LEVELS[fact.level]}
-              </span>
-            </div>
-          </li>
-        ))}
-      </ol>
-      <p><a class="button plain" href="/open/?file=house">Open the whole file</a></p>
-    </div>
-    <div>
-      <h2>Five levels of trust</h2>
-      <p>
-        Your app works the level out from the signatures and its own list of
-        people it trusts. A file can't claim one for itself.
-      </p>
-      <ol class="levels" reversed>
-        {LEVELS.map((name, level) => ({ name, level, meaning: MEANINGS[level] })).reverse().map(({ name, level, meaning }) => (
-          <li style={`--level:${level}`}>
-            <b>{level}</b><span><strong>{name}</strong>{meaning}</span>
-          </li>
-        ))}
-      </ol>
+<div class="not-content dk-home">
+  <section class="dk-section">
+    <div class="dk-inner dk-trust-grid">
+      <div>
+        <h2>Each fact shows who stands behind it</h2>
+        <p class="dk-desc">
+          This is a made-up house. The owner says it has never flooded. The
+          inspector disagrees, and both stay on the record.
+        </p>
+        <ol class="facts">
+          {shown.map((fact) => (
+            <li>
+              <div class="fact">
+                <b>{titleOf(fact.kind)}</b>
+                <span class="gist">{gistOf(fact.kind, fact.predicate)}</span>
+                <span class="who">
+                  {signers(fact).text}
+                  {fact.isDisputed && (
+                    <>
+                      . <span class="bad">Disputed by example-inspector</span>
+                    </>
+                  )}
+                </span>
+                <span class="level">
+                  <span class="bar" aria-hidden="true">
+                    {[1, 2, 3, 4].map((level) => (
+                      <i class:list={{ on: level <= fact.level }} />
+                    ))}
+                  </span>
+                  {fact.level}, {LEVELS[fact.level]}
+                </span>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <p class="dk-action">
+          <a class="button plain" href="/open/?file=house">Open the whole file</a>
+        </p>
+      </div>
+
+      <div>
+        <h2>Five levels of trust</h2>
+        <p class="dk-desc">
+          Your app works the level out from the signatures and its own list of
+          people it trusts. A file can't claim one for itself.
+        </p>
+        <ol class="dk-levels" reversed>
+          {LEVELS.map((name, level) => ({ name, level, meaning: MEANINGS[level] }))
+            .reverse()
+            .map(({ name, level, meaning }) => (
+              <li style={`--level:${level}`}>
+                <span class="dk-lvl-num">{level}</span>
+                <span>
+                  <strong>{name}</strong>
+                  <span class="dk-lvl-meaning">{meaning}</span>
+                </span>
+              </li>
+            ))}
+        </ol>
+      </div>
     </div>
   </section>
 
-  <section class="links">
-    <h2>Start building</h2>
-    <ul>
-      {LINKS.map(({ href, title, text }) => (
-        <li><a href={href}><b>{title}</b><span>{text}</span></a></li>
-      ))}
-    </ul>
+  <section class="dk-section dk-links-section">
+    <div class="dk-inner">
+      <h2>Start building</h2>
+      <ul class="dk-card-grid">
+        {LINKS.map(({ href, title, text }) => (
+          <li>
+            <a class="dk-link-card" href={href}>
+              <b>{title}</b>
+              <span>{text}</span>
+              <span class="dk-arrow" aria-hidden="true">→</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
   </section>
 </div>
 
 <style>
-  section {
-    padding: clamp(2.5rem, 6vw, 5rem) max(5vw, 1rem);
+  .dk-section {
+    padding: clamp(3rem, 6vw, 5rem) clamp(1.25rem, 4vw, 3rem);
+  }
+  .dk-inner {
+    max-width: 1320px;
+    margin: 0 auto;
   }
   h2 {
     margin: 0;
     color: var(--sl-color-white);
-    font-size: clamp(2rem, 1.5rem + 2vw, 3rem);
+    font-size: clamp(1.75rem, 1.35rem + 1.4vw, 2.5rem);
     font-weight: 700;
-    line-height: 1.02;
+    line-height: 1.12;
   }
-  p {
-    margin: 0.9rem 0 1.5rem;
+  .dk-desc {
+    margin: 0.85rem 0 1.5rem;
     max-width: 34rem;
-    font-size: 1.125rem;
+    color: var(--sl-color-gray-2);
+    font-size: 1.025rem;
+    line-height: 1.6;
   }
-  .button {
-    margin-top: 0.25rem;
-    color: var(--sl-color-white);
+  .dk-action {
+    margin: 1.25rem 0 0;
   }
-  .button:hover {
-    background: var(--tag);
-    color: var(--ink);
-  }
-  .trust {
+  .dk-trust-grid {
     display: grid;
-    gap: 3.5rem clamp(2rem, 6vw, 6rem);
+    gap: 3rem clamp(2rem, 5vw, 5rem);
   }
-  .trust > * {
+  .dk-trust-grid > * {
     min-width: 0;
   }
-  .levels {
+  .dk-levels {
     display: grid;
-    gap: 4px;
+    gap: 0.6rem;
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  .levels li {
+  .dk-levels li {
     display: grid;
-    grid-template-columns: 2.5rem minmax(0, 1fr);
+    grid-template-columns: 2.75rem minmax(0, 1fr);
     align-items: center;
-    min-height: 4rem;
-    margin: 0;
-    padding: 0.5rem 1rem;
-    background: color-mix(in srgb, var(--tag) calc(var(--level) * 25%), #edebe4);
-    color: var(--ink);
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
+    border-radius: 12px;
+    border: 1px solid var(--sl-color-hairline);
+    background: color-mix(
+      in srgb,
+      var(--dk-primary) calc(var(--level) * 5%),
+      var(--dk-surface)
+    );
   }
-  .levels b {
-    font: 700 2.25rem/1 var(--font-title);
-  }
-  .levels strong {
-    display: block;
-    font-size: 1.125rem;
-  }
-  .links {
-    background: var(--ink);
-    color: #fffdf5;
-  }
-  .links h2 {
-    color: var(--tag);
-  }
-  .links ul {
+  .dk-lvl-num {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-    gap: 0 2.5rem;
-    margin: 1.5rem 0 0;
+    place-items: center;
+    width: 2.35rem;
+    height: 2.35rem;
+    border-radius: 10px;
+    background: color-mix(
+      in srgb,
+      var(--dk-primary) calc(12% + var(--level) * 16%),
+      transparent
+    );
+    color: var(--sl-color-white);
+    font-weight: 700;
+    font-size: 1.15rem;
+  }
+  .dk-levels strong {
+    display: block;
+    color: var(--sl-color-white);
+    font-size: 1rem;
+  }
+  .dk-lvl-meaning {
+    display: block;
+    color: var(--sl-color-gray-2);
+    font-size: 0.9rem;
+    margin-top: 0.1rem;
+  }
+  .dk-links-section {
+    border-top: 1px solid var(--sl-color-hairline);
+    background: color-mix(in srgb, var(--dk-surface) 70%, transparent);
+  }
+  .dk-card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr));
+    gap: 1.25rem;
+    margin: 1.75rem 0 0;
     padding: 0;
     list-style: none;
   }
-  .links a {
-    display: block;
+  .dk-link-card {
+    display: flex;
+    flex-direction: column;
     height: 100%;
-    padding: 1.1rem 0;
-    border-top: 2px solid var(--tag);
+    padding: 1.35rem;
+    border-radius: 14px;
+    border: 1px solid var(--sl-color-hairline);
+    background: var(--dk-surface-elevated);
     color: inherit;
     text-decoration: none;
+    transition: border-color 0.18s ease, transform 0.18s ease;
   }
-  .links a b {
+  .dk-link-card:hover {
+    border-color: var(--dk-primary);
+    transform: translateY(-2px);
+  }
+  .dk-link-card b {
     display: block;
-    font: 600 1.6rem/1.1 var(--font-title);
+    color: var(--sl-color-white);
+    font-size: 1.15rem;
+    font-weight: 600;
   }
-  .links a span {
+  .dk-link-card span {
     display: block;
-    margin-top: 0.35rem;
-    color: #cfcbbd;
+    margin-top: 0.45rem;
+    color: var(--sl-color-gray-2);
+    font-size: 0.925rem;
+    line-height: 1.5;
   }
-  .links a:hover b {
-    text-decoration: underline;
-    text-decoration-color: var(--tag);
-    text-underline-offset: 4px;
+  .dk-arrow {
+    margin-top: auto !important;
+    padding-top: 0.9rem;
+    color: var(--dk-primary) !important;
+    font-weight: 600;
   }
   @media (min-width: 62rem) {
-    .trust {
+    .dk-trust-grid {
       grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
     }
   }

@@ -17,7 +17,6 @@ const DEMOS = [
     statement.predicateType.includes(`/${kind}/`),
   );
   if (!signed) throw new Error(`No ${kind} in ${demo.file}`);
-  // The facts first, so that a phone shows them. Order means nothing in JSON.
   const { nonce, recordedAt, method, ...facts } = signed.statement.predicate;
   const text = JSON.stringify({ ...facts, method, recordedAt, nonce }, null, 2);
   return { ...demo, signed, text };
@@ -25,156 +24,233 @@ const DEMOS = [
 const first = DEMOS[0]!;
 ---
 
-<div class="hero">
-  <div class="words">
-    <h1 id="_top" data-page-title>Records anyone can read, and nobody can quietly change</h1>
-    <p>
-      A <code>.hari</code> file holds the history of an animal, a property or a
-      legal case. It is plain JSON, and every fact in it is signed.
-    </p>
-    <p class="go">
-      <a class="button" href="/guides/start/">Read the guide</a>
-      <a class="button plain" href="/open/">Open a file</a>
-    </p>
-    <p class="draft">Version 0.1 is a draft. Don't rely on it for real records yet.</p>
-  </div>
+<section class="dk-hero">
+  <div class="dk-hero-grid">
+    <div class="dk-hero-copy">
+      <span class="dk-badge">v0.1 draft · Open signed record format</span>
+      <h1 id="_top" data-page-title>
+        Records anyone can read, and nobody can quietly change
+      </h1>
+      <p class="dk-lead">
+        A <code>.hari</code> file holds the verifiable, append-only history of an
+        animal, property, legal case, and more. Plain JSON, with every fact
+        signed.
+      </p>
+      <p class="dk-cta-row">
+        <a class="button" href="/guides/start/">Read the guide</a>
+        <a class="button plain" href="/open/">Open a file</a>
+      </p>
+      <p class="dk-draft">
+        Version 0.1 is a draft. Don't rely on it for real records yet.
+      </p>
+    </div>
 
-  <div class="tag" id="demo" data-demos={JSON.stringify(DEMOS)} data-keys={JSON.stringify(keys)}>
-    <div class="neck" aria-hidden="true"><span></span></div>
-    <div class="body">
-      <div class="tabs" role="group" aria-label="Example">
-        {DEMOS.map(({ id, label }, index) => (
-          <button type="button" data-demo={index} id={`demo-${id}`} aria-pressed={index === 0 ? "true" : "false"}>{label}</button>
-        ))}
+    <div
+      class="dk-demo-card"
+      id="demo"
+      data-demos={JSON.stringify(DEMOS)}
+      data-keys={JSON.stringify(keys)}
+    >
+      <div class="dk-demo-head">
+        <div class="dk-tabs" role="group" aria-label="Example">
+          {DEMOS.map(({ id, label }, index) => (
+            <button
+              type="button"
+              data-demo={index}
+              id={`demo-${id}`}
+              aria-pressed={index === 0 ? "true" : "false"}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <span class="dk-live-pill">Ed25519 · Live</span>
       </div>
-      <label for="demo-text">One fact from <span id="demo-file">{first.file}</span>. Change anything.</label>
-      <textarea id="demo-text" spellcheck="false" autocapitalize="off" autocomplete="off" rows="9">{first.text}</textarea>
-      <p class="verdict" id="demo-verdict" role="status">Signed by example-farm, and unchanged since.</p>
-      <div class="try">
+
+      <label for="demo-text">
+        One fact from <code id="demo-file">{first.file}</code>. Change anything.
+      </label>
+      <textarea
+        id="demo-text"
+        spellcheck="false"
+        autocapitalize="off"
+        autocomplete="off"
+        rows="9"
+      >{first.text}</textarea>
+
+      <p class="dk-verdict" id="demo-verdict" role="status">
+        Signed by example-farm, and unchanged since.
+      </p>
+
+      <div class="dk-try">
         <button type="button" id="demo-lie">Change a fact</button>
         <button type="button" id="demo-layout">Change the layout</button>
         <button type="button" id="demo-reset">Put it back</button>
       </div>
     </div>
   </div>
-</div>
+</section>
 
 <style>
-  .hero {
-    display: grid;
-    gap: 2.5rem clamp(2rem, 5vw, 5rem);
-    align-items: center;
-    padding: clamp(2rem, 5vw, 4.5rem) max(5vw, 1rem);
-    background: var(--tag);
-    color: var(--ink);
+  .dk-hero {
+    padding: clamp(3rem, 6vw, 5.5rem) clamp(1.25rem, 4vw, 3rem) clamp(2.5rem, 5vw, 4rem);
+    border-bottom: 1px solid var(--sl-color-hairline);
   }
-  .hero > * {
+  .dk-hero-grid {
+    display: grid;
+    gap: 2.5rem clamp(2rem, 5vw, 4.5rem);
+    align-items: center;
+    max-width: 1320px;
+    margin: 0 auto;
+  }
+  .dk-hero-copy {
     min-width: 0;
-    max-width: 38rem;
+  }
+  .dk-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.3rem 0.85rem;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--dk-primary) 40%, transparent);
+    background: color-mix(in srgb, var(--dk-primary) 12%, transparent);
+    color: var(--dk-primary);
+    font-size: 0.825rem;
+    font-weight: 600;
+    margin-bottom: 1.25rem;
   }
   h1 {
     margin: 0;
-    color: var(--ink);
-    font-size: clamp(2.6rem, 1.4rem + 4.6vw, 4.75rem) !important;
-    line-height: 0.98;
+    color: var(--sl-color-white);
+    font-size: clamp(2.35rem, 1.5rem + 3vw, 3.85rem) !important;
+    font-weight: 700;
+    line-height: 1.06;
+    letter-spacing: -0.035em;
   }
-  .words p {
+  .dk-lead {
     margin: 1.25rem 0 0;
-    max-width: 32rem;
-    font-size: 1.25rem;
-    line-height: 1.45;
+    max-width: 34rem;
+    color: var(--sl-color-gray-2);
+    font-size: 1.125rem;
+    line-height: 1.6;
   }
-  .go {
+  .dk-lead code {
+    color: var(--sl-color-white);
+    background: color-mix(in srgb, var(--sl-color-white) 8%, transparent);
+    padding: 0.1rem 0.4rem;
+    border-radius: 6px;
+  }
+  .dk-cta-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.75rem;
+    gap: 0.85rem;
+    margin: 1.75rem 0 0;
   }
-  .words .draft {
-    font-size: 1rem;
+  .dk-draft {
+    margin: 1.15rem 0 0;
+    color: var(--sl-color-gray-3);
+    font-size: 0.9rem;
   }
-  .tag {
-    width: 100%;
-    filter: drop-shadow(0 14px 0 rgb(23 21 15 / 18%));
+
+  .dk-demo-card {
+    min-width: 0;
+    padding: 1.35rem;
+    border-radius: 18px;
+    border: 1px solid var(--sl-color-hairline);
+    background: color-mix(in srgb, var(--dk-surface) 92%, transparent);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 24px 60px -24px rgb(0 0 0 / 45%);
   }
-  .neck {
-    display: grid;
-    place-items: center;
-    width: 9.5rem;
-    height: 4.5rem;
-    margin: 0 auto -1px;
-    background: #fff;
-    clip-path: polygon(16% 0, 84% 0, 88% 60%, 100% 100%, 0 100%, 12% 60%);
+  .dk-demo-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
   }
-  .neck span {
-    width: 2rem;
-    height: 2rem;
-    border: 5px solid var(--ink);
-    border-radius: 50%;
-    background: var(--tag);
+  .dk-live-pill {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--sl-color-gray-3);
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid var(--sl-color-hairline);
   }
-  .body {
-    padding: 1.25rem clamp(1rem, 3vw, 1.75rem) 1.5rem;
-    border-radius: 1.25rem;
-    background: #fff;
+  .dk-tabs,
+  .dk-try {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
   }
-  button {
-    min-height: 2.75rem;
-    padding: 0.25rem 0.9rem;
-    border: 2px solid var(--ink);
-    background: #fff;
-    color: var(--ink);
-    font: 600 1rem/1.1 var(--sl-font);
+  .dk-demo-card button {
+    min-height: 2.3rem;
+    padding: 0.25rem 0.85rem;
+    border-radius: 9px;
+    border: 1px solid var(--sl-color-hairline);
+    background: transparent;
+    color: var(--sl-color-gray-2);
+    font: 500 0.875rem/1.1 var(--sl-font);
     cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   }
-  button:hover,
-  button[aria-pressed="true"] {
-    background: var(--ink);
-    color: #fff;
+  .dk-demo-card button:hover {
+    color: var(--sl-color-white);
+    border-color: var(--dk-primary);
   }
-  button:focus-visible,
-  textarea:focus-visible {
-    outline: 3px solid var(--ink);
-    outline-offset: 2px;
+  .dk-demo-card button[aria-pressed="true"] {
+    background: var(--dk-gradient);
+    border-color: transparent;
+    color: #ffffff;
+    font-weight: 600;
   }
-  .tabs,
-  .try {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-  label {
+  .dk-demo-card label {
     display: block;
-    margin: 1rem 0 0.4rem;
-    font-size: 1rem;
+    margin: 1rem 0 0.45rem;
+    color: var(--sl-color-gray-2);
+    font-size: 0.9rem;
+  }
+  .dk-demo-card label code {
+    color: var(--sl-color-white);
   }
   textarea {
     display: block;
     width: 100%;
-    height: 15.5rem;
-    padding: 0.75rem;
-    border: 2px solid var(--ink);
-    border-radius: 0;
-    background: #fff;
-    color: var(--ink);
-    font: 1rem/1.5 var(--sl-font-mono);
+    height: 14.5rem;
+    padding: 0.85rem;
+    border-radius: 12px;
+    border: 1px solid var(--sl-color-hairline);
+    background: var(--dk-body);
+    color: var(--sl-color-white);
+    font: 0.875rem/1.55 var(--sl-font-mono);
     resize: vertical;
   }
-  .verdict {
-    margin: 0.9rem 0;
-    padding: 0.6rem 0.8rem;
-    background: var(--good);
-    color: #fff;
+  textarea:focus-visible,
+  .dk-demo-card button:focus-visible {
+    outline: 2px solid var(--dk-primary);
+    outline-offset: 2px;
+  }
+  .dk-verdict {
+    margin: 0.85rem 0;
+    padding: 0.65rem 0.9rem;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--good) 18%, transparent);
+    border: 1px solid color-mix(in srgb, var(--good) 45%, transparent);
+    color: var(--good-text);
+    font-size: 0.9rem;
     font-weight: 600;
   }
-  .verdict[data-state="bad"] {
-    background: var(--bad);
+  .dk-verdict[data-state="bad"] {
+    background: color-mix(in srgb, var(--bad) 18%, transparent);
+    border-color: color-mix(in srgb, var(--bad) 45%, transparent);
+    color: var(--bad-text);
   }
-  .verdict[data-state="wait"] {
-    background: #5e5b50;
+  .dk-verdict[data-state="wait"] {
+    background: color-mix(in srgb, var(--sl-color-gray-4) 22%, transparent);
+    border-color: var(--sl-color-hairline);
+    color: var(--sl-color-gray-2);
   }
   @media (min-width: 62rem) {
-    .hero {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 34rem);
+    .dk-hero-grid {
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 34rem);
     }
   }
 </style>

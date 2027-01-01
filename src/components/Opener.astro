@@ -1,9 +1,5 @@
 ---
-const EXAMPLES = [
-  { name: "clover", label: "The cow" },
-  { name: "house", label: "The house" },
-  { name: "case", label: "The case" },
-];
+import EXAMPLES from "../generated/examples.json";
 ---
 
 <div class="not-content" id="opener">
@@ -46,28 +42,33 @@ const EXAMPLES = [
   #opener .drop {
     display: grid;
     justify-items: center;
-    gap: 0.9rem;
-    padding: clamp(1.75rem, 5vw, 3rem) 1rem;
-    background: var(--tag);
-    color: var(--ink);
+    gap: 1rem;
+    padding: clamp(2rem, 5vw, 3.25rem) 1.5rem;
+    border-radius: 16px;
+    border: 1.5px dashed color-mix(in srgb, var(--dk-primary) 55%, transparent);
+    background: color-mix(in srgb, var(--dk-primary) 7%, var(--dk-surface));
+    color: var(--sl-color-white);
     text-align: center;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
   }
   #opener .drop p {
-    font: 600 clamp(1.5rem, 1.1rem + 2vw, 2.1rem) / 1.1 var(--font-title);
+    font: 600 clamp(1.3rem, 1rem + 1.4vw, 1.75rem) / 1.2 var(--font-title);
+    color: var(--sl-color-white);
   }
   #opener .drop code {
-    font-family: inherit;
+    font-family: var(--sl-font-mono);
+    color: var(--dk-primary);
   }
   #opener .drop.over {
-    outline: 4px dashed var(--ink);
-    outline-offset: -12px;
+    border-color: var(--dk-primary);
+    background: color-mix(in srgb, var(--dk-primary) 16%, var(--dk-surface));
   }
   #opener input:focus-visible {
     outline: none;
   }
   #opener .drop:has(input:focus-visible) .button,
   #opener .keys:has(input:focus-visible) .button {
-    outline: 3px solid currentcolor;
+    outline: 2px solid var(--dk-primary);
     outline-offset: 3px;
   }
   #opener .examples {
@@ -75,24 +76,29 @@ const EXAMPLES = [
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
+    color: var(--sl-color-gray-2);
   }
   #opener .examples button {
-    min-height: 2.75rem;
-    padding: 0 0.9rem;
-    border: 2px solid var(--sl-color-gray-4);
-    background: transparent;
+    min-height: 2.35rem;
+    padding: 0 0.95rem;
+    border-radius: 999px;
+    border: 1px solid var(--sl-color-hairline);
+    background: var(--dk-surface);
     color: var(--sl-color-white);
-    font: 600 1rem var(--sl-font);
+    font: 500 0.9rem var(--sl-font);
     cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
   }
   #opener .examples button:hover {
-    background: var(--tag);
-    color: var(--ink);
+    border-color: var(--dk-primary);
+    background: color-mix(in srgb, var(--dk-primary) 14%, var(--dk-surface));
   }
   #opener .error {
-    padding: 0.8rem 1rem;
-    background: var(--bad);
-    color: #fff;
+    padding: 0.85rem 1rem;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--bad) 18%, transparent);
+    border: 1px solid color-mix(in srgb, var(--bad) 45%, transparent);
+    color: var(--bad-text);
     font-weight: 600;
   }
   #opener #result:focus {
@@ -159,29 +165,29 @@ const EXAMPLES = [
   }
   #opener .more pre {
     margin: 0.9rem 0 0;
-    padding: 0.9rem;
+    padding: 1rem;
     overflow-x: auto;
-    background: var(--sl-color-gray-6);
-    font: 0.875rem/1.5 var(--sl-font-mono);
+    border-radius: 10px;
+    border: 1px solid var(--sl-color-hairline);
+    background: var(--dk-body);
+    font: 0.85rem/1.55 var(--sl-font-mono);
   }
   #opener .keys {
-    padding-top: 1rem;
-    border-top: 1px solid var(--sl-color-gray-5);
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--sl-color-hairline);
   }
   #opener .keys summary {
-    min-height: 2.75rem;
-    font: 600 1.4rem/2.75rem var(--font-title);
+    min-height: 2.5rem;
+    font: 600 1.2rem/2.5rem var(--font-title);
+    color: var(--sl-color-white);
     cursor: pointer;
   }
   #opener .keys p {
     margin-bottom: 1rem;
+    color: var(--sl-color-gray-2);
   }
   #opener .keys a {
-    color: var(--sl-color-white);
-  }
-  #opener .keys .button:hover {
-    background: var(--tag);
-    color: var(--ink);
+    color: var(--dk-primary);
   }
 </style>
 
@@ -415,6 +421,8 @@ const EXAMPLES = [
     keyInput.value = "";
   });
 
+  import examplesList from "../generated/examples.json";
+  const exampleNames = new Set(examplesList.map((e: { name: string }) => e.name));
   const asked = new URLSearchParams(location.search).get("file");
-  if (asked && ["clover", "house", "case"].includes(asked)) openExample(asked);
+  if (asked && exampleNames.has(asked)) openExample(asked);
 </script>

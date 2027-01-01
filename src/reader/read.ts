@@ -117,6 +117,7 @@ export const SHARED = [
   "note",
   "marks",
   "attachments",
+  "codes",
 ];
 
 const utf8 = new TextEncoder();
