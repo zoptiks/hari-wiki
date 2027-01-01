@@ -13,7 +13,7 @@ export default defineConfig({
     starlight({
       title: ".hari",
       description:
-        "An open file format for the history of an animal, a property or a legal case.",
+        "An open file format for verifiable, signed history across 20 domains—animals, property, legal cases, machinery, valuables, education, health, AI, and more.",
       favicon: "/favicon.svg",
       logo: { src: "./src/assets/mark.svg", alt: "" },
       social: [
@@ -53,14 +53,29 @@ export default defineConfig({
       ],
       sidebar: [
         {
-          label: "Guides",
+          label: "Start here",
           items: [
             "guides/start",
+            "guides/architecture",
+            "guides/vocabularies",
+          ],
+        },
+        {
+          label: "Trust & privacy",
+          items: [
+            "guides/trust",
+            "guides/keys-and-lifecycle",
+            "guides/privacy",
+            "guides/share",
+          ],
+        },
+        {
+          label: "Build & integrate",
+          items: [
             "guides/make",
             "guides/read",
-            "guides/trust",
-            "guides/share",
             "guides/import",
+            "guides/tooling",
           ],
         },
         {

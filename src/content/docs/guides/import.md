@@ -1,36 +1,61 @@
 ---
 title: Take a record in
-description: Import a .hari file into an app that may already have the same record.
+description: Import and merge .hari files into an app, preserve external codes and unknown fields, and migrate legacy records.
 ---
 
 Two files with the same `id` are the same record, whoever sent them and however
-the JSON is laid out. That makes importing simple.
+the JSON is laid out. That makes importing and merging multi-party updates
+idempotent.
 
-1. **Check it first.** Verify the signatures and work out the levels. Show
-   people what they are about to take in.
-2. **Look for the `id`.** If you don't have it, save the record as it is.
-3. **If you do, put the two together.** Keep every statement from both, matched
-   by fingerprint, and every signature on each.
-4. **Clear what has arrived.** Remove a fingerprint from `withheld` once you
-   have that statement.
+## Import checklist
+
+1. **Check it first.** Parse strictly (rejecting duplicate keys), verify
+   signatures, check key lifecycles and `core/checkpoint` chains, and compute
+   trust levels. Show people what they are about to take in.
+2. **Look up the `id`.** If you don't have it yet, save the record as received.
+3. **If you do, merge by statement digest.** Keep every statement from both
+   copies (deduplicated by SHA-256 digest) and merge the union of `signatures`
+   on each statement.
+4. **Clear arrived digests from `withheld`.** Once a previously withheld
+   statement arrives, remove its digest from `withheld`.
 
 Importing the same file twice then changes nothing.
 
-## Keep the original
+## Keep the original signed statement
 
-Save the statements as you received them, next to whatever your own tables need.
-If you rebuild a statement from your database and a field comes out differently,
-its signature is gone. A field you don't understand is still part of what was
-signed.
+Store each received `statement` verbatim alongside whatever normalized columns
+your own database needs.
 
-## Don't match on a name
+- If you reconstruct a statement from database columns and a field, date
+  format, or `codes` entry comes out differently, its signature breaks.
+- Unknown fields and unfamiliar `codes` schemes are still part of the signed
+  canonical bytes—preserve them untouched.
 
-Two records can share a name, and even a microchip number: chips get misread,
-moved and copied. Offer a match to a person, and don't join the two yourself.
-Version 0.1 has no way to merge two records about the same animal or house.
+## Handling `statusCheck` on import
 
-## From systems that can't sign
+Some statements (`education/license`, `valuable/loss`, `machinery/encumbrance`,
+`curriculum/accreditation`, `infrastructure/permit`, `ai/compliance`,
+`organization/filing`) carry an optional HTTPS `statusCheck` URL.
 
-`signatures` may be empty, so a spreadsheet or an old database can still export
-`.hari`. Its facts read as level 0. When someone takes responsibility for them,
-they sign their own statements with the method `imported`.
+- Never auto-fetch `statusCheck` silently in a privacy-sensitive viewer without
+  telling the user (a request can leak to the issuer that the record is being
+  inspected).
+- When displaying offline, show the fact as current *as of `recordedAt`* and
+  offer an explicit option to check live status when needed.
+
+## Don't match on a name or identifier alone
+
+Two records can share a name, a serial number, or even a microchip: chips get
+misread, moved, and cloned. Offer a suspected match to a person rather than
+auto-merging two distinct `id`s. Version 0.1 has no automatic record merge;
+use [`core/link`](/reference/core/link/) when two records relate to each other.
+
+## Importing from legacy systems and Open Badges
+
+`signatures` may be empty (`[]`), so spreadsheets, legacy EHR/LMS exports, or
+converted credentials can still be represented as `.hari` at level 0
+(**Unverified**). When someone takes responsibility for those imported facts,
+they sign statements with `method: "imported"`.
+
+If you are migrating from Open Badges 3.0 or W3C Verifiable Credentials, see
+`convert-openbadges.mjs` in [CLI tools & migration](/guides/tooling/).

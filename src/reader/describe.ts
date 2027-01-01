@@ -1,3 +1,4 @@
+import { DISPLAY } from "../generated/vocabularies.ts";
 import { SHARED } from "./read.ts";
 
 /** Words for people: what a fact is called, and the gist of what it says. */
@@ -16,10 +17,11 @@ const TITLES: Record<string, string> = {
   "core/genesis": "Record started",
   "core/party": "Who someone is",
   "core/link": "Link to another record",
+  "core/checkpoint": "Completeness checkpoint",
   "case/check": "File check",
 };
 export const titleOf = (kind: string) =>
-  TITLES[kind] ?? sentence(kind.split("/")[1] ?? kind);
+  TITLES[kind] ?? DISPLAY[kind]?.label ?? sentence(kind.split("/")[1] ?? kind);
 
 const short = (value: string) =>
   /^(urn:hari:sha256:)?[0-9a-f]{64}$/.test(value)
@@ -36,6 +38,16 @@ export function textOf(value: unknown): string {
   return short(String(value));
 }
 
+function fieldPath(predicate: Record<string, unknown>, path: string | undefined): string {
+  if (!path) return "";
+  let current: unknown = predicate;
+  for (const part of path.split(".")) {
+    if (typeof current !== "object" || current === null) return "";
+    current = (current as Record<string, unknown>)[part];
+  }
+  return current === undefined ? "" : textOf(current);
+}
+
 /** The fields that belong to this kind, with names a person would use. */
 export const fieldsOf = (predicate: Record<string, unknown>) =>
   Object.entries(predicate)
@@ -48,8 +60,11 @@ export function gistOf(kind: string, predicate: Record<string, unknown>): string
     predicate[name] === undefined ? "" : textOf(predicate[name]);
   const join = (...parts: string[]) => parts.filter(Boolean).join(", ");
   switch (kind) {
-    case "core/genesis":
-      return `About ${get("vocabulary") === "animal" ? "an animal" : `a ${get("vocabulary")}`}`;
+    case "core/genesis": {
+      const vocab = get("vocabulary");
+      const article = /^[aeiou]/.test(vocab) ? "an" : "a";
+      return `About ${article} ${vocab}`;
+    }
     case "core/identifier":
       return predicate.identifier && typeof predicate.identifier === "object"
         ? `${textOf((predicate.identifier as Record<string, unknown>).value)}`
@@ -58,6 +73,8 @@ export function gistOf(kind: string, predicate: Record<string, unknown>): string
       return `${sentence(get("verdict"))} ${get("verdict") === "agrees" ? "with " : ""}statement ${get("statement")}`;
     case "core/retraction":
       return `Takes back statement ${get("statement")}`;
+    case "core/checkpoint":
+      return `Sequence ${get("sequence")}: ${get("statementCount")} signed statements`;
     case "core/link":
       return `${sentence(get("relation"))} record ${get("record")}`;
     case "core/party":
@@ -77,6 +94,17 @@ export function gistOf(kind: string, predicate: Record<string, unknown>): string
     case "case/check":
       return predicate.isMatch ? "The file still matches" : "The file has changed";
     default: {
+      const hint = DISPLAY[kind];
+      if (hint) {
+        const title = fieldPath(predicate, hint.titleField);
+        const status = fieldPath(predicate, hint.statusField);
+        const summary = fieldPath(predicate, hint.summaryField);
+        const cat = fieldPath(predicate, hint.categoryField);
+        const primary = title || (cat ? sentence(cat) : "");
+        const detail = status ? sentence(status) : summary;
+        if (primary) return [primary, detail].filter(Boolean).join(": ");
+        if (detail) return detail;
+      }
       const title = get("title");
       if (title) return [title, get("result")].filter(Boolean).join(": ");
       return fieldsOf(predicate)

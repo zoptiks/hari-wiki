@@ -1,5 +1,6 @@
 import { Validator, type Schema } from "@cfworker/json-schema";
 
+import { AUTHORITY_PARTY_FIELDS, ROLES } from "../generated/vocabularies.ts";
 import { canonical } from "./json.ts";
 
 /*
@@ -19,11 +20,15 @@ export const LEVELS = [
 ] as const;
 export type Level = 0 | 1 | 2 | 3 | 4;
 
-/** A key the reader knows: whose it is, and what they are qualified to say. */
+/** A key the reader knows: whose it is, what they are qualified to say, and when it is valid. */
 export interface KnownKey {
   publicKey: string;
   party: string;
   roles: readonly string[];
+  validFrom?: string;
+  validUntil?: string;
+  revokedAt?: string;
+  revokedReason?: string;
 }
 export type Keys = Readonly<Record<string, KnownKey>>;
 
@@ -36,9 +41,19 @@ export interface Statement {
   predicateType: string;
   predicate: Record<string, unknown>;
 }
+export interface SignatureTimestamp {
+  type: string;
+  time: string;
+  proof: string;
+}
+export interface SignatureEntry {
+  keyid: string;
+  sig: string;
+  timestamp?: SignatureTimestamp;
+}
 export interface Signed {
   statement: Statement;
-  signatures: { keyid: string; sig: string }[];
+  signatures: SignatureEntry[];
 }
 export interface HariRecord {
   id: string;
@@ -46,7 +61,7 @@ export interface HariRecord {
   withheld?: string[];
 }
 
-export type Check = "good" | "broken" | "unknown-key";
+export type Check = "good" | "broken" | "unknown-key" | "revoked";
 
 export interface Fact {
   digest: string;
@@ -72,40 +87,36 @@ export interface Reading {
   withheld: number;
 }
 
-/** Who is qualified for what: the table under "Trust levels". */
-const QUALIFIED: Record<string, Record<string, readonly string[]>> = {
-  animal: {
-    "core/identifier": ["vet", "registry", "authority"],
-    "animal/identity": ["vet", "registry", "authority"],
-    "animal/parentage": ["registry", "laboratory"],
-    "animal/health": ["vet"],
-    "animal/genetic": ["laboratory"],
-    "animal/reproduction": ["vet"],
-    "animal/welfare": ["vet", "authority"],
-    "animal/custody": ["registry", "authority"],
-    "animal/death": ["vet", "authority"],
-  },
-  property: {
-    "core/identifier": ["registry", "surveyor", "authority"],
-    "property/location": ["registry", "surveyor", "authority"],
-    "property/description": ["inspector", "surveyor", "authority"],
-    "property/work": ["inspector", "authority"],
-    "property/permit": ["authority"],
-    "property/inspection": ["inspector", "authority"],
-    "property/disclosure": ["inspector", "laboratory", "authority"],
-    "property/transfer": ["registry"],
-    "property/encumbrance": ["registry"],
-  },
-  case: {
-    "core/identifier": ["court"],
-    "case/caption": ["court"],
-    "case/participant": ["court"],
-    "case/filing": ["court"],
-    "case/hearing": ["court"],
-    "case/outcome": ["court"],
-  },
-};
+/** Who is qualified for what, built from vocabularies.json. */
+const QUALIFIED: Record<string, Record<string, string[]>> = {};
+for (const [role, entries] of Object.entries(ROLES)) {
+  for (const entry of entries) {
+    const [vocab, kind] = entry.split(":");
+    if (!vocab || !kind) continue;
+    const byVocab = (QUALIFIED[vocab] ??= {});
+    const roles = (byVocab[kind] ??= []);
+    roles.push(role);
+  }
+}
+
 const PROVABLE = ["animal/identity", "animal/parentage", "animal/genetic"];
+
+const NEEDS_OWN_FIELD = new Set([
+  "animal/identity",
+  "property/description",
+  "machinery/specification",
+  "valuable/description",
+  "valuable/creation",
+  "curriculum/overview",
+  "creative/work",
+  "supply/specification",
+  "infrastructure/design",
+  "ai/model_card",
+  "environment/site",
+  "logbook/profile",
+  "organization/formation",
+  "hardware/build",
+]);
 
 /** Fields every kind takes, so they say nothing about this one. */
 export const SHARED = [
@@ -134,6 +145,50 @@ export const kindOf = (address: string): string =>
     ? address.slice(NAMESPACE.length).replace(/\/v[0-9.]+$/, "")
     : address;
 
+function isKeyValidForSignature(
+  known: KnownKey,
+  sigObj: SignatureEntry,
+  recordedAt: unknown,
+): boolean {
+  const tsTime =
+    typeof sigObj.timestamp?.time === "string"
+      ? Date.parse(sigObj.timestamp.time)
+      : Number.NaN;
+  const hasTimestamp = !Number.isNaN(tsTime);
+  const effectiveTime = hasTimestamp
+    ? tsTime
+    : typeof recordedAt === "string"
+      ? Date.parse(recordedAt)
+      : Number.NaN;
+
+  if (known.revokedReason === "compromised") {
+    if (!hasTimestamp) return false;
+    if (known.revokedAt && tsTime >= Date.parse(known.revokedAt)) return false;
+  } else if (
+    known.revokedAt &&
+    !Number.isNaN(effectiveTime) &&
+    effectiveTime >= Date.parse(known.revokedAt)
+  ) {
+    return false;
+  }
+
+  if (
+    known.validFrom &&
+    !Number.isNaN(effectiveTime) &&
+    effectiveTime < Date.parse(known.validFrom)
+  ) {
+    return false;
+  }
+  if (
+    known.validUntil &&
+    !Number.isNaN(effectiveTime) &&
+    effectiveTime >= Date.parse(known.validUntil)
+  ) {
+    return false;
+  }
+  return true;
+}
+
 /** Checks each signature on one statement, and works out its digest. */
 export async function checkSigned(
   { statement, signatures }: Signed,
@@ -147,7 +202,8 @@ export async function checkSigned(
   return {
     digest: await sha256(payload),
     signatures: await Promise.all(
-      signatures.map(async ({ keyid, sig }) => {
+      signatures.map(async (sigObj) => {
+        const { keyid, sig } = sigObj;
         const known = Object.hasOwn(keys, keyid) ? keys[keyid] : undefined;
         if (!known) return { keyid, check: "unknown-key" as const, party: null };
         const key = await crypto.subtle.importKey(
@@ -163,9 +219,17 @@ export async function checkSigned(
           fromBase64(sig),
           message,
         );
+        if (!isGood) {
+          return { keyid, check: "broken" as const, party: known.party };
+        }
+        const isValidWindow = isKeyValidForSignature(
+          known,
+          sigObj,
+          statement.predicate.recordedAt,
+        );
         return {
           keyid,
-          check: isGood ? ("good" as const) : ("broken" as const),
+          check: isValidWindow ? ("good" as const) : ("revoked" as const),
           party: known.party,
         };
       }),
@@ -194,10 +258,10 @@ function breaksRule(kind: string, predicate: Record<string, unknown>): boolean {
       new Date(`${value}T00:00:00Z`).toJSON()?.slice(0, 10) !== value,
   );
   if (isBadDay || isBlank(predicate)) return true;
+  if (NEEDS_OWN_FIELD.has(kind)) {
+    return !Object.keys(predicate).some((name) => !SHARED.includes(name));
+  }
   switch (kind) {
-    case "animal/identity":
-    case "property/description":
-      return !Object.keys(predicate).some((name) => !SHARED.includes(name));
     case "animal/parentage":
       return !own("parentId", "parentIdentifier", "parentName");
     case "case/custody":
@@ -205,6 +269,8 @@ function breaksRule(kind: string, predicate: Record<string, unknown>): boolean {
         ? !own("note")
         : ["transferred", "checked_out"].includes(String(predicate.action)) &&
             !own("to");
+    case "core/checkpoint":
+      return Number(predicate.sequence) > 1 && !own("previousCheckpoint");
     default:
       return false;
   }
@@ -234,6 +300,7 @@ export async function readRecord(
   const vocabulary = record.statements[0]?.statement.predicate?.vocabulary;
   const problems: Problem[] = [];
   const facts = new Map<string, Fact>();
+  const factIndices = new Map<string, number>();
 
   const read = async (signed: Signed, index: number): Promise<Fact | string> => {
     const { statement } = signed;
@@ -308,7 +375,10 @@ export async function readRecord(
           ? "It is in the file twice."
           : null;
     if (reason) problems.push({ statement: index + 1, reason });
-    else if (typeof result === "object") facts.set(result.digest, result);
+    else if (typeof result === "object") {
+      facts.set(result.digest, result);
+      factIndices.set(result.digest, index + 1);
+    }
   }
 
   const signersOf = (fact: Fact) =>
@@ -370,13 +440,104 @@ export async function readRecord(
   for (const fact of all) {
     const heard = voices.get(fact.digest) ?? [];
     if (heard.length === 0) continue;
-    const isQualified = heard.some(({ roles }) =>
-      roles.some((role) => qualified[fact.kind]?.includes(role)),
-    );
+
+    const authorityField = AUTHORITY_PARTY_FIELDS[fact.kind];
+    const authorityObj = authorityField ? fact.predicate[authorityField] : undefined;
+    const namedAuthorityId = isObject(authorityObj)
+      ? typeof authorityObj.id === "string"
+        ? authorityObj.id
+        : undefined
+      : undefined;
+
+    const isQualified = heard.some(({ party, roles }) => {
+      if (namedAuthorityId && party !== namedAuthorityId) {
+        const isOversight =
+          roles.includes("registry") || roles.includes("authority");
+        if (!isOversight) return false;
+      }
+      return roles.some((role) => qualified[fact.kind]?.includes(role));
+    });
     if (PROVABLE.includes(fact.kind) && heard.some(({ isProof }) => isProof)) {
       fact.level = 4;
     } else if (isQualified) fact.level = 3;
     else fact.level = new Set(heard.map(({ party }) => party)).size > 1 ? 2 : 1;
+  }
+
+  // Verify core/checkpoint completeness per signer.
+  const checkpointsByParty = new Map<string, { fact: Fact; pos: number }[]>();
+  for (let pos = 0; pos < all.length; pos++) {
+    const fact = all[pos]!;
+    if (fact.kind !== "core/checkpoint" || fact.isRetracted) continue;
+    const parties = new Set(signersOf(fact).map(({ party }) => party));
+    for (const party of parties) {
+      const list = checkpointsByParty.get(party) ?? [];
+      list.push({ fact, pos });
+      checkpointsByParty.set(party, list);
+    }
+  }
+
+  const withheldCount = new Set(record.withheld ?? []).size;
+  for (const [party, list] of checkpointsByParty.entries()) {
+    list.sort(
+      (a, b) => Number(a.fact.predicate.sequence) - Number(b.fact.predicate.sequence),
+    );
+    let prevDigest: string | null = null;
+    for (let i = 0; i < list.length; i++) {
+      const { fact, pos } = list[i]!;
+      const stmtNum = factIndices.get(fact.digest) ?? pos + 1;
+      const sequence = Number(fact.predicate.sequence);
+      const expectedCount = Number(fact.predicate.statementCount);
+      if (sequence !== i + 1) {
+        problems.push({
+          statement: stmtNum,
+          reason: `Checkpoint sequence gap for ${party}: expected ${i + 1}, got ${sequence}.`,
+        });
+        continue;
+      }
+      if (i > 0 && fact.predicate.previousCheckpoint !== prevDigest) {
+        problems.push({
+          statement: stmtNum,
+          reason: `Checkpoint chain broken for ${party} at sequence ${sequence}.`,
+        });
+        continue;
+      }
+      prevDigest = fact.digest;
+
+      const presentDigests = all
+        .slice(0, pos)
+        .filter(
+          (item) =>
+            item.kind !== "core/checkpoint" &&
+            signersOf(item).some((signer) => signer.party === party),
+        )
+        .map((item) => item.digest);
+
+      if (presentDigests.length === expectedCount) {
+        const sorted = [...presentDigests].sort((a, b) =>
+          a < b ? -1 : a > b ? 1 : 0,
+        );
+        const computed = await sha256(utf8.encode(sorted.join("\n")));
+        if (computed !== fact.predicate.digestsHash) {
+          problems.push({
+            statement: stmtNum,
+            reason: `Checkpoint digest mismatch for ${party} at sequence ${sequence}.`,
+          });
+        }
+      } else if (presentDigests.length < expectedCount) {
+        const missing = expectedCount - presentDigests.length;
+        if (withheldCount < missing) {
+          problems.push({
+            statement: stmtNum,
+            reason: `Silent omission detected for ${party}: checkpoint requires ${expectedCount} statements, only ${presentDigests.length} present and ${withheldCount} withheld.`,
+          });
+        }
+      } else {
+        problems.push({
+          statement: stmtNum,
+          reason: `Checkpoint count mismatch for ${party}: expected at most ${expectedCount}, found ${presentDigests.length}.`,
+        });
+      }
+    }
   }
 
   return {

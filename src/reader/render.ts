@@ -23,9 +23,18 @@ export function signers({ signatures }: Pick<Fact, "signatures">): {
   if (signatures.some(({ check }) => check === "broken")) {
     return { text: "Changed after it was signed", isBad: true };
   }
-  const good = signatures.flatMap(({ party }) => (party ? [party] : []));
+  const good = signatures.flatMap(({ check, party }) =>
+    check === "good" && party ? [party] : [],
+  );
   if (good.length > 0) {
     return { text: `Signed by ${good.join(" and ")}`, isBad: false };
+  }
+  const revoked = signatures.find(({ check }) => check === "revoked");
+  if (revoked) {
+    return {
+      text: `Signed with a revoked or expired key (${revoked.keyid})`,
+      isBad: true,
+    };
   }
   const [first] = signatures;
   return {

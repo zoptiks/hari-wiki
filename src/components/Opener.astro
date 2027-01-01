@@ -224,21 +224,50 @@ import EXAMPLES from "../generated/examples.json";
     animal: "An animal",
     property: "A property",
     case: "A legal case",
+    machinery: "A machine",
+    valuable: "A valuable item",
+    education: "A learner's education record",
+    research: "A research record",
+    curriculum: "A curriculum",
+    creative: "A creative work",
+    supply: "A supply-chain lot",
+    infrastructure: "A civil asset",
+    health: "A clinical health summary",
+    ai: "An AI model",
+    environment: "An environmental project",
+    media: "A media record",
+    logbook: "A professional logbook",
+    organization: "An organization",
+    hardware: "A hardware device",
+    estate: "An estate or trust",
   };
   /** The best name the record has for its subject. */
   function nameOf({ vocabulary, facts }: Reading): string {
     const from = (kind: string) =>
       facts.find((fact) => fact.kind === kind && !fact.isRetracted);
-    const identity = from("animal/identity")?.predicate.callName;
-    const caption = from("case/caption")?.predicate.title;
     const place = from("property/location");
-    return textOf(
-      identity ??
-        caption ??
-        (place && gistOf(place.kind, place.predicate)) ??
-        ABOUT[vocabulary] ??
-        "A record",
-    );
+    const candidate =
+      from("animal/identity")?.predicate.callName ??
+      from("case/caption")?.predicate.title ??
+      (place && gistOf(place.kind, place.predicate)) ??
+      from("machinery/specification")?.predicate.model ??
+      from("valuable/description")?.predicate.title ??
+      from("education/credential")?.predicate.title ??
+      from("research/publication")?.predicate.title ??
+      from("research/preregistration")?.predicate.title ??
+      from("curriculum/overview")?.predicate.title ??
+      from("creative/work")?.predicate.title ??
+      from("supply/specification")?.predicate.name ??
+      from("infrastructure/design")?.predicate.title ??
+      from("ai/model_card")?.predicate.name ??
+      from("environment/site")?.predicate.title ??
+      from("media/capture")?.predicate.title ??
+      from("logbook/profile")?.predicate.profession ??
+      from("organization/formation")?.predicate.legalName ??
+      from("hardware/build")?.predicate.model ??
+      from("estate/instrument")?.predicate.title ??
+      from("core/party")?.predicate.name;
+    return textOf(candidate ?? ABOUT[vocabulary] ?? "A record");
   }
 
   const count = (many: number, one: string, more: string) =>
@@ -249,7 +278,7 @@ import EXAMPLES from "../generated/examples.json";
     const add = (name: string, text: string, className = "") =>
       list.append(element("dt", "", name), element("dd", className, text));
     for (const { name, text } of fieldsOf(fact.predicate)) add(name, text);
-    for (const name of ["occurredOn", "occurredAt", "note", "marks", "method", "recordedAt"]) {
+    for (const name of ["occurredOn", "occurredAt", "note", "marks", "codes", "method", "recordedAt"]) {
       if (fact.predicate[name] !== undefined) {
         add(sentence(name), textOf(fact.predicate[name]));
       }

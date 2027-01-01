@@ -17,7 +17,30 @@ const json = (path: string) =>
   JSON.parse(readFileSync(join(root, path), "utf8")) as unknown;
 const keys = json("public/examples/keys.json") as Keys;
 const schemas = json("src/generated/schemas.json") as Schemas;
-const NAMES = ["clover", "house", "case"];
+const NAMES = [
+  "clover",
+  "house",
+  "case",
+  "machine",
+  "ring",
+  "learner",
+  "research",
+  "curriculum",
+  "creative",
+  "supply",
+  "infrastructure",
+  "health",
+  "ai",
+  "environment",
+  "media",
+  "logbook",
+  "organization",
+  "hardware",
+  "estate",
+  "cross-issuer",
+  "checkpoint",
+  "key-lifecycle",
+];
 
 for (const name of NAMES) {
   test(`gives the published answers for ${name}`, async () => {
@@ -124,4 +147,15 @@ test("refuses files that aren't ours", async () => {
   const text = (value: string) => new Uint8Array(new TextEncoder().encode(value));
   await assert.rejects(openFile(text("hello")), /isn't readable JSON/);
   await assert.rejects(readRecord({}, keys, schemas), /isn't a .hari record/);
+});
+
+test("catches silent omissions with core/checkpoint", async () => {
+  const record = structuredClone(
+    (await openFile(bytes("checkpoint.hari"))).record,
+  ) as HariRecord;
+  // Remove a signed statement without adding its digest to withheld
+  record.statements.splice(2, 1);
+  const reading = await readRecord(record, keys, schemas);
+  assert.equal(reading.problems.length, 1);
+  assert.match(reading.problems[0]!.reason, /Silent omission detected/);
 });
