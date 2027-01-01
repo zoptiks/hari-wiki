@@ -1,1 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 36"><path d="M12 1h8a2 2 0 0 1 2 1.8l.8 7.4 6.6 4.6A3.600 3.600 0 0 1 31 17.800V31a4 4 0 0 1-4 4H5a4 4 0 0 1-4-4V17.800a3.600 3.600 0 0 1 1.600-3L9.200 10.200 10 2.800A2 2 0 0 1 12 1Z" fill="#ffd21f" stroke="#17150f" stroke-width="2"/><circle cx="16" cy="7.500" r="2.600" fill="#17150f"/><path d="M8 29v-3.500h3.500V29ZM14.500 15.500h3.200v4.600c.7-.8 1.600-1.200 2.700-1.200 2.200 0 3.600 1.500 3.600 4V29h-3.200v-5.400c0-1.200-.5-1.900-1.500-1.900s-1.600.8-1.600 2V29h-3.200Z" fill="#17150f"/></svg>
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="hari-rim" x1="1" y1="31" x2="31" y2="1" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3A1C71"/>
+      <stop offset="0.52" stop-color="#D76D77"/>
+      <stop offset="1" stop-color="#FFCA7B"/>
+    </linearGradient>
+    <radialGradient id="hari-bg" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(10 7) rotate(52) scale(28)">
+      <stop stop-color="#221E28"/>
+      <stop offset="0.55" stop-color="#151418"/>
+      <stop offset="1" stop-color="#0E0E11"/>
+    </radialGradient>
+    <linearGradient id="hari-dot" x1="6" y1="24" x2="12" y2="18" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D76D77"/>
+      <stop offset="1" stop-color="#FFCA7B"/>
+    </linearGradient>
+  </defs>
+  <path d="M0 14.76C0 10.45 0 8.3 0.64 6.58C1.67 3.84 3.84 1.67 6.58 0.64C8.3 0 10.45 0 14.76 0C16.53 0 17.42 0 18.27 0.14C19.61 0.38 20.9 0.88 22.05 1.62C22.77 2.08 23.43 2.68 24.73 3.88L27.12 6.06C28.65 7.46 29.42 8.16 30.01 8.96C30.9 10.16 31.51 11.54 31.81 13.01C32 13.99 32 15.02 32 17.09C32 21.54 32 23.76 31.31 25.53C30.28 28.19 28.19 30.28 25.53 31.31C23.76 32 21.54 32 17.09 32H16C10.53 32 7.79 32 5.68 30.97C3.66 29.98 2.02 28.34 1.03 26.32C0 24.21 0 21.47 0 16V14.76Z" fill="url(#hari-rim)"/>
+  <path d="M2.1 15.45C2.1 11.35 2.1 9.3 2.86 7.7C3.61 6.13 4.89 4.86 6.46 4.1C8.05 3.33 10.11 3.33 14.23 3.33H14.6C16.17 3.33 16.96 3.33 17.71 3.48C18.45 3.62 19.16 3.87 19.83 4.22C20.5 4.58 21.11 5.06 22.33 6.04L26.58 9.95C27.51 10.88 27.98 11.35 28.36 11.87C29.06 12.85 29.53 13.98 29.73 15.17C29.83 15.8 29.83 16.46 29.83 17.79C29.83 20.8 29.83 22.31 29.42 23.53C28.64 25.84 26.82 27.66 24.51 28.44C23.29 28.85 21.78 28.85 18.76 28.85H15C10.42 28.85 8.13 28.85 6.4 27.92C5.03 27.19 3.91 26.07 3.18 24.7C2.1 22.97 2.1 20.68 2.1 16V15.45Z" fill="url(#hari-bg)"/>
+  <circle cx="9.25" cy="21.45" r="2.2" fill="url(#hari-dot)"/>
+  <path d="M14.3 9.15V22.75M14.3 16.1C14.3 14.2 15.85 13 17.95 13C20.25 13 21.85 14.45 21.85 16.95V22.75" stroke="#FFFFFF" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -67,9 +67,11 @@ const PAGES: Record<string, string> = {
   "GOVERNANCE.md": "/governance/",
   "REFERENCE.md": "/reference/",
   "test/vectors": "/examples/",
+  "vocabularies.json": `${REPO}/blob/main/vocabularies.json`,
+  scripts: `${REPO}/tree/main/scripts`,
   schema: `${REPO}/tree/main/schema`,
 };
-const SHAPES = ["party", "identifier", "attachment", "signed"];
+const SHAPES = ["party", "identifier", "attachment", "commitment", "signed"];
 
 /** Where a link in the repository leads on this site. */
 function target(href: string): string {
@@ -167,8 +169,29 @@ interface Example {
   predicate: object;
 }
 const examples = new Map<string, Example>();
-const names = { clover: "the cow", house: "the house", case: "the case" };
+const names: Record<string, string> = {
+  clover: "the cow",
+  house: "the house",
+  case: "the case",
+  machine: "the CNC mill",
+  ring: "the sapphire ring",
+  learner: "the graduate",
+  research: "the study",
+  curriculum: "the curriculum",
+  creative: "the photograph",
+  supply: "the coffee lot",
+  infrastructure: "the bridge",
+  health: "the patient summary",
+  ai: "the AI model",
+  environment: "the forest project",
+  media: "the news capture",
+  logbook: "the pilot logbook",
+  organization: "the cooperative",
+  hardware: "the HSM",
+  estate: "the estate",
+};
 for (const name of Object.keys(names)) {
+  if (!existsSync(join(spec, `test/vectors/${name}.hari`))) continue;
   const { statements } = JSON.parse(read(`test/vectors/${name}.hari`)) as {
     statements: { statement: { predicateType: string; predicate: object } }[];
   };
@@ -187,6 +210,22 @@ const VOCABULARIES: Record<string, string> = {
   animal: "Animals",
   property: "Property",
   case: "Legal cases",
+  machinery: "Machinery",
+  valuable: "Valuables",
+  education: "Education",
+  research: "Research",
+  curriculum: "Curriculum",
+  creative: "Creative works",
+  supply: "Supply chain",
+  infrastructure: "Infrastructure",
+  health: "Health",
+  ai: "AI models",
+  environment: "Environment",
+  media: "Media",
+  logbook: "Logbooks",
+  organization: "Organizations",
+  hardware: "Hardware",
+  estate: "Estates",
 };
 interface Kind {
   slug: string;
@@ -197,7 +236,7 @@ const groups: { label: string; about: string; kinds: Kind[] }[] = [];
 const rest: string[] = [];
 for (const section of sections) {
   const [heading = "", ...lines] = section.split("\n");
-  const vocabulary = heading.replaceAll("`", "");
+  const vocabulary = heading.replace(/\s*\*\(proposal\)\*\s*$/, "").replaceAll("`", "").trim();
   if (!VOCABULARIES[vocabulary]) {
     rest.push(`## ${section}`);
     continue;
@@ -229,7 +268,7 @@ for (const section of sections) {
           ? ""
           : "It also takes the [shared fields](/reference/shared/#shared-fields), such as when it happened and any attachments.",
         example
-          ? `## Example\n\nFrom [${names[example.file as keyof typeof names]} in the example files](/open/?file=${example.file}).\n\n\`\`\`json\n${JSON.stringify(example.predicate, null, 2)}\n\`\`\``
+          ? `## Example\n\nFrom [${names[example.file] ?? example.file} in the example files](/open/?file=${example.file}).\n\n\`\`\`json\n${JSON.stringify(example.predicate, null, 2)}\n\`\`\``
           : "",
       ].join("\n\n"),
     );
@@ -253,13 +292,20 @@ page(
   withFields(relinkOutsideTables(rest.join("\n"))),
 );
 const count = groups.reduce((sum, { kinds }) => sum + kinds.length, 0);
+const domainLabels = groups
+  .filter(({ label }) => label !== "Core")
+  .map(({ label }) => label.toLowerCase());
+const domainList =
+  domainLabels.length > 1
+    ? `${domainLabels.slice(0, -1).join(", ")} or ${domainLabels.at(-1)}`
+    : (domainLabels[0] ?? "");
 page(
   "reference/index.md",
   "Every kind of fact",
   `All ${count} kinds of fact a .hari record can hold.`,
   "REFERENCE.md",
   [
-    `A record holds the core kinds and one other set: animals, property or legal cases. There are ${count} kinds in all. Most also take the same [shared fields](/reference/shared/).`,
+    `A record holds the core kinds and one other set: ${domainList}. There are ${count} kinds in all. Most also take the same [shared fields](/reference/shared/).`,
     ...groups.map(({ label, about, kinds }) =>
       [
         `## ${label}`,
@@ -268,6 +314,17 @@ page(
       ].join("\n\n"),
     ),
   ].join("\n\n"),
+);
+writeFileSync(
+  join(generated, "examples.json"),
+  JSON.stringify(
+    Object.entries(names)
+      .filter(([name]) => existsSync(join(spec, `test/vectors/${name}.hari`)))
+      .map(([name, label]) => ({
+        name,
+        label: label.charAt(0).toUpperCase() + label.slice(1),
+      })),
+  ),
 );
 writeFileSync(
   join(generated, "reference.json"),
