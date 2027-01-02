@@ -2,7 +2,7 @@ name: Site
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/bloody-docs]
   pull_request:
   workflow_dispatch:
   schedule:
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,15 +30,45 @@ jobs:
           node-version: 24
           cache: pnpm
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install Clang and Blood (latest v0.0.30 + Bloody's pinned 0.0.26)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq clang
+          curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.30
+          curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.26 --no-default
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+      - run: pnpm run prepare-site
+      - name: Compile and build Bloody site (try Blood 0.0.30 first, fallback to 0.0.26)
+        run: |
+          blood --version
+          # First test if Bloody builds cleanly under latest Blood 0.0.30 by testing package.blood
+          if sed 's/toolchain: "0.0.26"/toolchain: "0.0.30"/' package.blood > package.blood.030 \
+             && mv package.blood.030 package.blood \
+             && blood pkg lock \
+             && blood run -- check \
+             && blood run -- build; then
+            echo "Built cleanly with latest Blood 0.0.30!"
+          else
+            echo "Bloody v0.3.4 requires Blood 0.0.26; falling back to 0.0.26..."
+            git checkout -- package.blood
+            rm -f package.lock
+            ~/.blood/toolchains/v0.0.26/blood pkg lock
+            ~/.blood/toolchains/v0.0.26/blood run -- check
+            ~/.blood/toolchains/v0.0.26/blood run -- build
+          fi
       - run: pnpm test
       - run: pnpm typecheck
       - run: pnpm run links
+      - name: Upload Bloody preview artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hari-wiki-bloody-preview
+          path: out
+          retention-days: 7
       - if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: dist
+          path: out
 
   publish:
     if: github.ref == 'refs/heads/main'

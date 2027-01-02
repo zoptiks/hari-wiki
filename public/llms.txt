@@ -1,0 +1,94 @@
+# .hari
+
+> An open file format (spec v0.1) for verifiable, signed history across 20 vocabularies and 165 fact kinds—built on in-toto statements, RFC 8785 canonical JSON, DSSEv1 Ed25519 signatures, and 5 explicit trust levels (0–4).
+
+Every documentation page on `hari.wiki` has a clean Markdown twin (`.md`), all schemas are published as JSON Schema Draft 2020-12 at `https://hari.wiki/schema/<vocab>/<kind>/v0.1.json`, and all 25 signed test vectors are served directly under `https://hari.wiki/examples/`. For single-shot ingestion, fetch [`llms-full.txt`](https://hari.wiki/llms-full.txt).
+
+## Full documentation
+
+- [Complete documentation & 165-kind reference (single file)](https://hari.wiki/llms-full.txt): All guides, examples overview, full specification, glossary, governance, and all 165 fact kind schemas in one Markdown document.
+- [Vocabulary registry (JSON)](https://hari.wiki/vocabularies.json): Machine-readable manifest of all 20 vocabularies, maturity stages, 165 fact kinds, 21 qualified roles, authority-party bindings, and display hints.
+- [Top-level record JSON Schema](https://hari.wiki/schema/record/v0.1.json): JSON Schema Draft 2020-12 for a `.hari` record envelope.
+
+## Start here
+
+- [What .hari is for](https://hari.wiki/guides/start.md): One signed, append-only file that carries verifiable history across 20 vocabularies—animals, property, legal cases, machinery, valuables, education, health, AI, and more.
+- [Use cases & comparisons](https://hari.wiki/guides/use-cases.md): Where .hari shines—property handovers, equipment logbooks, animal records, portable credentials, AI audits, legal custody—and why choose it over PDFs, SaaS portals, blockchains, or single-claim VCs.
+- [How a .hari file works](https://hari.wiki/guides/architecture.md): The anatomy of a .hari file and .hari.zip bundle—in-toto statements, RFC 8785 canonical JSON, DSSEv1 signatures, and cross-record links.
+- [Vocabularies & domains](https://hari.wiki/guides/vocabularies.md): All 20 vocabularies in .hari—3 draft domains, 16 proposal domains, and core—plus maturity stages and external classification codes.
+
+## Trust & privacy
+
+- [Who to trust](https://hari.wiki/guides/trust.md): How a reader decides what each fact is worth—trust levels 0 to 4, all 21 qualified roles, signer-to-party binding, and disputes.
+- [Keys, rotation & checkpoints](https://hari.wiki/guides/keys-and-lifecycle.md): Keeping .hari records verifiable across decades—key rotation, compromise windows, third-party timestamps, completeness checkpoints, and live status checks.
+- [Privacy & holder commitments](https://hari.wiki/guides/privacy.md): Keeping personal data isolated in core/party, preventing credential swapping with holderCommitment, and redacting sensitive facts cleanly.
+- [Share part of a record](https://hari.wiki/guides/share.md): Leave facts out of a copy without breaking the rest, without giving away what is missing, and without triggering false checkpoint alarms.
+
+## Build & integrate
+
+- [Make your first record](https://hari.wiki/guides/make.md): Write and sign a .hari file about a dog, in JavaScript.
+- [Read one in your app](https://hari.wiki/guides/read.md): Check the signatures in a .hari file, in JavaScript or Python.
+- [Take a record in](https://hari.wiki/guides/import.md): Import and merge .hari files into an app, preserve external codes and unknown fields, and migrate legacy records.
+- [CLI tools & migration](https://hari.wiki/guides/tooling.md): Zero-dependency Node.js tools in zoptiks/hari for verifying records, inspecting timelines, generating reference docs, and migrating Open Badges 3.0 credentials.
+
+## Specification & reference
+
+- [Specification](https://hari.wiki/spec.md): Normative specification for `.hari` files, `.hari.zip` bundles, signing, verification, trust levels (0–4), checkpoints, key rotation, and privacy.
+- [Full 165-kind reference](https://hari.wiki/reference.md): Complete field tables for all 165 fact kinds across 20 vocabularies, plus shared fields and record shapes. Individual kinds are also served at `https://hari.wiki/reference/<vocab>/<kind>.md`.
+- [Shared fields and shapes](https://hari.wiki/reference/shared.md): Shared fields accepted by every fact kind plus `$party`, `$identifier`, `$attachment`, `$commitment`, and `$signed`.
+- [Glossary](https://hari.wiki/glossary.md): Plain-language definitions of every term used by the `.hari` format.
+- [Governance & conformance](https://hari.wiki/governance.md): Conformance requirements for readers and writers, maturity stages, and how the format evolves.
+- [Example files overview](https://hari.wiki/examples.md): Guide to all 25 signed `.hari` and `.hari.zip` test vectors.
+
+## Vocabularies
+
+- `core` (draft, 8 kinds): Kinds that any record can hold, whatever it is about. Schemas: `https://hari.wiki/schema/core/<kind>/v0.1.json`.
+- `animal` (draft, 9 kinds): An animal's life. In a zoo, on a farm, with a breeder or at home. Schemas: `https://hari.wiki/schema/animal/<kind>/v0.1.json`.
+- `property` (draft, 9 kinds): A home, building or piece of land. There is nowhere to put a tenant's name, rent or costs, because the file passes to the next owner. Schemas: `https://hari.wiki/schema/property/<kind>/v0.1.json`.
+- `case` (draft, 9 kinds): A legal matter and its evidence. Schemas: `https://hari.wiki/schema/case/<kind>/v0.1.json`.
+- `machinery` (proposal, 9 kinds): A machine, vehicle, aircraft, vessel or industrial component. Purchase prices and repair costs have no place here, because the file passes to the next owner. Schemas: `https://hari.wiki/schema/machinery/<kind>/v0.1.json`.
+- `valuable` (proposal, 10 kinds): A piece of jewelry, gemstone, watch, artwork or collectible. Purchase prices have no place here; appraisals live in their own statement so a copy for a buyer can leave them out. Schemas: `https://hari.wiki/schema/valuable/<kind>/v0.1.json`.
+- `education` (proposal, 9 kinds): A learner's education, training and licensing history. The learner is named only in core/party, and credentials can carry a salted holderCommitment so records cannot be swapped between people. Schemas: `https://hari.wiki/schema/education/<kind>/v0.1.json`.
+- `research` (proposal, 9 kinds): A scientific study, paper, dataset, clinical trial or research artifact. Pre-registrations, ethics approvals, peer reviews and independent replications stay on the record alongside corrections. Schemas: `https://hari.wiki/schema/research/<kind>/v0.1.json`.
+- `curriculum` (proposal, 9 kinds): A degree program, course, module or competency framework. Learner records in education can link here through core/link to prove what a program required when it was taken. Schemas: `https://hari.wiki/schema/curriculum/<kind>/v0.1.json`.
+- `creative` (proposal, 8 kinds): A creative work such as fine art, photography, music, film, literature or digital art. Focuses on authorship, editions, rights and exhibitions; individual physical copies can also carry a valuable record linked through core/link. Schemas: `https://hari.wiki/schema/creative/<kind>/v0.1.json`.
+- `supply` (proposal, 8 kinds): A batch, lot, product or raw material moving through a supply chain. Origin, lab assays, certifications, custody and recalls stay intact without exposing commercial prices. Schemas: `https://hari.wiki/schema/supply/<kind>/v0.1.json`.
+- `infrastructure` (proposal, 8 kinds): A civil structure or building safety system such as a bridge, elevator, boiler, dam or fire-suppression system. Contract costs are omitted so engineering and safety history survives operator handovers. Schemas: `https://hari.wiki/schema/infrastructure/<kind>/v0.1.json`.
+- `health` (proposal, 9 kinds): A patient-held longitudinal clinical summary. The patient is named only in core/party, billing has no place here, and statements can carry holderCommitment and clinical codes (SNOMED CT, LOINC, RxNorm, ICD-11). Schemas: `https://hari.wiki/schema/health/<kind>/v0.1.json`.
+- `ai` (proposal, 8 kinds): An AI model, checkpoint, dataset or deployed agent. Developers, independent evaluators, red-teamers and regulators sign facts over the model's lifetime without overwriting earlier claims. Schemas: `https://hari.wiki/schema/ai/<kind>/v0.1.json`.
+- `environment` (proposal, 8 kinds): A conservation site, carbon-credit project, watershed or remediation parcel. Baselines, independent MRV audits, reversals and credit retirements remain on the record. Schemas: `https://hari.wiki/schema/environment/<kind>/v0.1.json`.
+- `media` (proposal, 7 kinds): A news photograph, video capture, investigative report or public claim. Bridges capture hashes, forensic checks and fact-checks while letting newsrooms withhold confidential sources. Schemas: `https://hari.wiki/schema/media/<kind>/v0.1.json`.
+- `logbook` (proposal, 7 kinds): A portable professional logbook for pilots, mariners, divers, crane operators or tradespeople. Hours, endorsements and checkrides travel across employers, with the practitioner named only in core/party. Schemas: `https://hari.wiki/schema/logbook/<kind>/v0.1.json`.
+- `organization` (proposal, 7 kinds): A company, nonprofit, cooperative, association or HOA minute book and compliance record. Survives board turnover and vendor changes without embedding raw accounting ledgers. Schemas: `https://hari.wiki/schema/organization/<kind>/v0.1.json`.
+- `hardware` (proposal, 7 kinds): A regulated or security-critical hardware device such as an HSM, server, voting machine or medical IoT device. Bridges physical custody and seals with firmware and SBOM digests. Schemas: `https://hari.wiki/schema/hardware/<kind>/v0.1.json`.
+- `estate` (proposal, 7 kinds): An estate, trust or family archive record. Links to property, valuable and creative records through core/link, and uses confidential marks so each beneficiary only receives what applies to them. Schemas: `https://hari.wiki/schema/estate/<kind>/v0.1.json`.
+
+## Optional
+
+- [Example signers key registry](https://hari.wiki/examples/keys.json): Public keys, roles, rotation windows, and revocation metadata for all 25 test vectors.
+- [The cow (`clover.hari`)](https://hari.wiki/examples/clover.hari): Signed test vector ([expected output](https://hari.wiki/examples/clover.expected.json)).
+- [The Border Collie (`dog.hari`)](https://hari.wiki/examples/dog.hari): Signed test vector ([expected output](https://hari.wiki/examples/dog.expected.json)).
+- [The house (`house.hari`)](https://hari.wiki/examples/house.hari): Signed test vector ([expected output](https://hari.wiki/examples/house.expected.json)).
+- [The mixed-use building (`building.hari`)](https://hari.wiki/examples/building.hari): Signed test vector ([expected output](https://hari.wiki/examples/building.expected.json)).
+- [The case (`case.hari`)](https://hari.wiki/examples/case.hari): Signed test vector ([expected output](https://hari.wiki/examples/case.expected.json)).
+- [The civil suit (`suit.hari`)](https://hari.wiki/examples/suit.hari): Signed test vector ([expected output](https://hari.wiki/examples/suit.expected.json)).
+- [The CNC mill (`machine.hari`)](https://hari.wiki/examples/machine.hari): Signed test vector ([expected output](https://hari.wiki/examples/machine.expected.json)).
+- [The sapphire ring (`ring.hari`)](https://hari.wiki/examples/ring.hari): Signed test vector ([expected output](https://hari.wiki/examples/ring.expected.json)).
+- [The graduate (`learner.hari`)](https://hari.wiki/examples/learner.hari): Signed test vector ([expected output](https://hari.wiki/examples/learner.expected.json)).
+- [The study (`research.hari`)](https://hari.wiki/examples/research.hari): Signed test vector ([expected output](https://hari.wiki/examples/research.expected.json)).
+- [The curriculum (`curriculum.hari`)](https://hari.wiki/examples/curriculum.hari): Signed test vector ([expected output](https://hari.wiki/examples/curriculum.expected.json)).
+- [The photograph (`creative.hari`)](https://hari.wiki/examples/creative.hari): Signed test vector ([expected output](https://hari.wiki/examples/creative.expected.json)).
+- [The coffee lot (`supply.hari`)](https://hari.wiki/examples/supply.hari): Signed test vector ([expected output](https://hari.wiki/examples/supply.expected.json)).
+- [The bridge (`infrastructure.hari`)](https://hari.wiki/examples/infrastructure.hari): Signed test vector ([expected output](https://hari.wiki/examples/infrastructure.expected.json)).
+- [The patient summary (`health.hari`)](https://hari.wiki/examples/health.hari): Signed test vector ([expected output](https://hari.wiki/examples/health.expected.json)).
+- [The AI model (`ai.hari`)](https://hari.wiki/examples/ai.hari): Signed test vector ([expected output](https://hari.wiki/examples/ai.expected.json)).
+- [The forest project (`environment.hari`)](https://hari.wiki/examples/environment.hari): Signed test vector ([expected output](https://hari.wiki/examples/environment.expected.json)).
+- [The news capture (`media.hari`)](https://hari.wiki/examples/media.hari): Signed test vector ([expected output](https://hari.wiki/examples/media.expected.json)).
+- [The pilot logbook (`logbook.hari`)](https://hari.wiki/examples/logbook.hari): Signed test vector ([expected output](https://hari.wiki/examples/logbook.expected.json)).
+- [The cooperative (`organization.hari`)](https://hari.wiki/examples/organization.hari): Signed test vector ([expected output](https://hari.wiki/examples/organization.expected.json)).
+- [The HSM (`hardware.hari`)](https://hari.wiki/examples/hardware.hari): Signed test vector ([expected output](https://hari.wiki/examples/hardware.expected.json)).
+- [The estate (`estate.hari`)](https://hari.wiki/examples/estate.hari): Signed test vector ([expected output](https://hari.wiki/examples/estate.expected.json)).
+- [Checkpoint check (`checkpoint.hari`)](https://hari.wiki/examples/checkpoint.hari): Signed test vector ([expected output](https://hari.wiki/examples/checkpoint.expected.json)).
+- [Key lifecycle (`key-lifecycle.hari`)](https://hari.wiki/examples/key-lifecycle.hari): Signed test vector ([expected output](https://hari.wiki/examples/key-lifecycle.expected.json)).
+- [Cross-issuer check (`cross-issuer.hari`)](https://hari.wiki/examples/cross-issuer.hari): Signed test vector ([expected output](https://hari.wiki/examples/cross-issuer.expected.json)).
+- [Specification repository on GitHub](https://github.com/zoptiks/hari): Source of truth for schemas, scripts (`verify.mjs`, `inspect.mjs`, `convert-openbadges.mjs`), and test vectors.

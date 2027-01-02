@@ -10,15 +10,17 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
+import type { HariRecord, Keys, Schemas } from "../src/reader/read.ts";
+
 /*
- * Copies the specification, schemas and example files from zoptiks/hari and
- * turns them into pages. That repository is the only place to change them.
+ * Copies the specification, schemas, and example files from zoptiks/hari,
+ * generates Bloody Markdown pages in content/, writes src/generated/*, and
+ * emits fragments.blood for main.blood's custom /, /open, and /create routes.
  *
  * HARI_SPEC_DIR=../hari pnpm sync   uses a local copy instead of GitHub
  */
 
 const root = join(import.meta.dirname, "..");
-const SITE = "https://hari.wiki";
 const REPO = "https://github.com/zoptiks/hari";
 let spec = process.env.HARI_SPEC_DIR ?? "";
 if (!spec) {
@@ -27,36 +29,27 @@ if (!spec) {
   execFileSync("git", ["clone", "--quiet", "--depth", "1", REPO, spec]);
 }
 
-const docs = join(root, "src/content/docs");
+const sourceDocs = join(root, "src/content/docs");
+const contentDir = join(root, "content");
 const generated = join(root, "src/generated");
-const reference = join(docs, "reference");
 const publicDir = join(root, "public");
+
 for (const path of [
   generated,
-  reference,
+  contentDir,
   join(publicDir, "schema"),
   join(publicDir, "examples"),
-  join(publicDir, "guides"),
-  join(publicDir, "reference"),
   join(publicDir, "vocabularies.json"),
-  join(publicDir, "llms.txt"),
-  join(publicDir, "llms-full.txt"),
-  join(publicDir, "spec.md"),
-  join(publicDir, "glossary.md"),
-  join(publicDir, "governance.md"),
-  join(publicDir, "reference.md"),
-  join(publicDir, "examples.md"),
 ]) {
   rmSync(path, { recursive: true, force: true });
 }
 mkdirSync(generated, { recursive: true });
-mkdirSync(reference, { recursive: true });
-mkdirSync(join(publicDir, "guides"), { recursive: true });
-mkdirSync(join(publicDir, "reference"), { recursive: true });
+mkdirSync(join(contentDir, "guides"), { recursive: true });
+mkdirSync(join(contentDir, "reference"), { recursive: true });
 
 const read = (path: string) => readFileSync(join(spec, path), "utf8");
 
-// Example files, schemas, and vocabulary manifest, served as they are.
+// Static schemas, signed test vectors, and machine-readable vocabulary registry.
 cpSync(join(spec, "schema"), join(publicDir, "schema"), { recursive: true });
 cpSync(join(spec, "test/vectors"), join(publicDir, "examples"), {
   recursive: true,
@@ -123,7 +116,6 @@ const PAGES: Record<string, string> = {
 };
 const SHAPES = ["party", "identifier", "attachment", "commitment", "signed"];
 
-/** Where a link in the repository leads on this site. */
 function target(href: string): string {
   if (/^https?:/.test(href)) return href;
   if (href.startsWith("#")) {
@@ -141,78 +133,128 @@ const relink = (text: string) =>
   text.replace(/\]\(([^)\s]+)\)/g, (_, href: string) => `](${target(href)})`);
 
 const quote = (text: string) => JSON.stringify(text);
-function page(
-  path: string,
+function writeDoc(
+  relPath: string,
   title: string,
   description: string,
-  source: string,
   body: string,
 ) {
-  const file = join(docs, path);
-  const front = [
-    `title: ${quote(title)}`,
-    `description: ${quote(description)}`,
-    `editUrl: ${REPO}/edit/main/${source}`,
-  ];
-  writeFileSync(file, `---\n${front.join("\n")}\n---\n\n${body.trim()}\n`);
+  const file = join(contentDir, relPath);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(
+    file,
+    `---\ntitle: ${quote(title)}\ndescription: ${quote(description)}\n---\n\n${body.trim()}\n`,
+  );
 }
 
-/** A document without its own title, which the page shows already. */
 const bodyOf = (path: string) => relink(read(path).replace(/^# .*\n/, ""));
 
-page(
+writeDoc(
   "spec.md",
   "Specification",
   "How a .hari file works, what each part means, and what it doesn't prove.",
-  "SPEC.md",
   bodyOf("SPEC.md"),
 );
-page(
+writeDoc(
   "glossary.md",
   "Glossary",
   "Every term the .hari format uses, in plain words.",
-  "GLOSSARY.md",
   bodyOf("GLOSSARY.md"),
 );
-page(
+writeDoc(
   "governance.md",
   "How it is run",
   "What a program must do to say it supports .hari, and how the format changes.",
-  "GOVERNANCE.md",
   bodyOf("GOVERNANCE.md"),
 );
 
-// The reference: one page for each kind of fact.
-const escape = (text: string) =>
-  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-const inline = (text: string) =>
-  escape(text)
-    .replace(/`([^`]+)`/g, "<code>$1</code>")
-    .replace(
-      /\[([^\]]+)\]\(([^)]+)\)/g,
-      (_, label: string, href: string) => `<a href="${target(href)}">${label}</a>`,
-    );
+// Convert Starlight guides (.md/.mdx) + examples.md into clean Bloody Markdown.
+function convertGuideToBloody(filePath: string): string {
+  const raw = readFileSync(filePath, "utf8");
+  const fmMatch = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(raw);
+  const frontmatter = fmMatch?.[1] ?? "";
+  let body = fmMatch?.[2] ?? raw;
 
-/** A five-column table doesn't fit a phone, so each field becomes an entry. */
-function fieldList(table: string): string {
-  const rows = table.trim().split("\n").slice(2);
-  const entries = rows.map((row) => {
-    const cells = row
-      .split(/(?<!\\)\|/)
-      .slice(1, -1)
-      .map((cell) => cell.trim().replaceAll(String.raw`\|`, "|"));
-    const [name = "", type = "", required, allowed, about = ""] = cells;
-    return [
-      `<div><dt>${inline(name)}<span>${inline(type)}</span>${required === "yes" ? "<strong>Required</strong>" : ""}</dt>`,
-      `<dd>${inline(about)}${allowed ? `<small>Allowed: ${inline(allowed)}</small>` : ""}</dd></div>`,
-    ].join("");
-  });
-  return `<dl class="fields">${entries.join("\n")}</dl>`;
-}
-const withFields = (text: string) =>
-  text.replace(/(?:^\|.*\n?)+/gm, (table) =>
-    table.startsWith("| Field") ? `${fieldList(table)}\n` : table,
+  const rawImports = new Map<string, string>();
+  body = body.replace(
+    /^import\s+(\w+)\s+from\s+["']([^"']+)\?raw["'];?\s*$/gm,
+    (_, ident: string, rel: string) => {
+      const targetPath = resolve(dirname(filePath), rel);
+      rawImports.set(ident, readFileSync(targetPath, "utf8").trimEnd());
+      return "";
+    },
   );
+  body = body.replace(/^import\s+.*$/gm, "");
+
+  // Expand <Code code={ident} lang="..." title="..." /> into Bloody fenced code blocks.
+  body = body.replace(
+    /^([ \t]*)<Code\s+code=\{(\w+)\}\s+lang="([^"]+)"(?:\s+title="([^"]+)")?\s*\/>/gm,
+    (_, indent: string, ident: string, lang: string, codeTitle?: string) => {
+      const snippet = rawImports.get(ident) ?? "";
+      const indented = snippet
+        .split("\n")
+        .map((line) => (line ? `${indent}${line}` : ""))
+        .join("\n");
+      const meta = codeTitle ? ` title="${codeTitle}"` : "";
+      return `${indent}\`\`\`${lang}${meta}\n${indented}\n${indent}\`\`\``;
+    },
+  );
+
+  // Convert Starlight <Steps> to plain numbered list and <Tabs>/<TabItem> to Bloody :::tabs / ::tab[...].
+  body = body.replace(/<\/?Steps>\s*/g, "");
+  body = body.replace(/<Tabs[^>]*>\s*/g, ":::tabs\n");
+  body = body.replace(/<\/Tabs>/g, ":::");
+  body = body.replace(
+    /^[ \t]*<TabItem\s+label="([^"]+)">\s*\n([\s\S]*?)^[ \t]*<\/TabItem>/gm,
+    (_, label: string, inner: string) => {
+      const lines = inner.split("\n");
+      const nonEmpty = lines.filter((line) => line.trim().length > 0);
+      const minIndent = nonEmpty.reduce(
+        (min, line) => Math.min(min, /^ */.exec(line)?.[0].length ?? 0),
+        Infinity,
+      );
+      const dedented = lines
+        .map((line) => (minIndent < Infinity ? line.slice(minIndent) : line))
+        .join("\n")
+        .trim();
+      return `::tab[${label}]\n${dedented}\n`;
+    },
+  );
+
+  // Bloody uses :::warning instead of Starlight's :::caution.
+  body = body.replace(/^:::caution/gm, ":::warning");
+
+  return `---\n${frontmatter.trim()}\n---\n\n${body.replace(/\n{3,}/g, "\n\n").trim()}\n`;
+}
+
+const GUIDE_SLUGS = [
+  "start",
+  "use-cases",
+  "architecture",
+  "vocabularies",
+  "trust",
+  "keys-and-lifecycle",
+  "privacy",
+  "share",
+  "make",
+  "read",
+  "import",
+  "tooling",
+];
+
+for (const slug of GUIDE_SLUGS) {
+  const mdPath = join(sourceDocs, "guides", `${slug}.md`);
+  const mdxPath = join(sourceDocs, "guides", `${slug}.mdx`);
+  const filePath = existsSync(mdPath) ? mdPath : mdxPath;
+  writeFileSync(
+    join(contentDir, "guides", `${slug}.md`),
+    convertGuideToBloody(filePath),
+  );
+}
+writeFileSync(
+  join(contentDir, "examples.md"),
+  convertGuideToBloody(join(sourceDocs, "examples.md")),
+);
 
 interface Example {
   file: string;
@@ -252,7 +294,9 @@ for (const name of Object.keys(names)) {
     statements: { statement: { predicateType: string; predicate: object } }[];
   };
   for (const { statement } of statements) {
-    const kind = statement.predicateType.split("/hari/")[1]!.replace(/\/v[0-9.]+$/, "");
+    const kind = statement.predicateType
+      .split("/hari/")[1]!
+      .replace(/\/v[0-9.]+$/, "");
     if (!examples.has(kind)) {
       examples.set(kind, { file: name, predicate: statement.predicate });
     }
@@ -286,217 +330,80 @@ const VOCABULARIES: Record<string, string> = {
 interface Kind {
   slug: string;
   name: string;
+  short: string;
   about: string;
 }
-const groups: { label: string; about: string; kinds: Kind[] }[] = [];
+const groups: { vocab: string; label: string; about: string; kinds: Kind[] }[] = [];
 const rest: string[] = [];
+
 for (const section of sections) {
   const [heading = "", ...lines] = section.split("\n");
-  const vocabulary = heading.replace(/\s*\*\(proposal\)\*\s*$/, "").replaceAll("`", "").trim();
+  const vocabulary = heading
+    .replace(/\s*\*\(proposal\)\*\s*$/, "")
+    .replaceAll("`", "")
+    .trim();
   if (!VOCABULARIES[vocabulary]) {
     rest.push(`## ${section}`);
     continue;
   }
   const [intro = "", ...kinds] = lines.join("\n").split(/^### /m);
   const group = {
+    vocab: vocabulary,
     label: VOCABULARIES[vocabulary],
     about: intro.trim(),
     kinds: [] as Kind[],
   };
-  mkdirSync(join(reference, vocabulary), { recursive: true });
-  mkdirSync(join(publicDir, "reference", vocabulary), { recursive: true });
+  mkdirSync(join(contentDir, "reference", vocabulary), { recursive: true });
   for (const text of kinds) {
     const [title = "", , about = "", , links = "", ...body] = text.split("\n");
     const name = title.replaceAll("`", "");
+    const short = name.split("/")[1] ?? name;
     const example = examples.get(name);
     const schema = /\]\((schema\/[^)]+)\)/.exec(links)?.[1] ?? "";
     const address = /`(https:[^`]+)`/.exec(links)?.[1] ?? "";
-    const rawBody = relinkOutsideTables(body.join("\n"));
-    page(
+    writeDoc(
       `reference/${name}.md`,
       name,
       about,
-      "REFERENCE.md",
       [
         about,
         `Its address in a file is \`${address}\`. Check one against its [JSON Schema](/${schema}).`,
         "## Fields",
-        withFields(rawBody),
+        relink(body.join("\n")).trim(),
         name === "core/genesis"
           ? ""
           : "It also takes the [shared fields](/reference/shared/#shared-fields), such as when it happened and any attachments.",
         example
           ? `## Example\n\nFrom [${names[example.file] ?? example.file} in the example files](/open/?file=${example.file}).\n\n\`\`\`json\n${JSON.stringify(example.predicate, null, 2)}\n\`\`\``
           : "",
-      ].join("\n\n"),
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
     );
-    writeFileSync(
-      join(publicDir, "reference", `${name}.md`),
-      `${absolutizeLinks(
-        [
-          `# ${name}`,
-          `> ${about}`,
-          `Its address in a file is \`${address}\`. Check one against its [JSON Schema](/${schema}).`,
-          "## Fields",
-          relink(body.join("\n")).trim(),
-          name === "core/genesis"
-            ? ""
-            : "It also takes the [shared fields](/reference/shared.md#shared-fields), such as when it happened and any attachments.",
-          example
-            ? `## Example\n\nFrom [${names[example.file] ?? example.file}](/examples/${example.file}.hari) ([open in browser](/open/?file=${example.file})).\n\n\`\`\`json\n${JSON.stringify(example.predicate, null, 2)}\n\`\`\``
-            : "",
-        ]
-          .filter(Boolean)
-          .join("\n\n"),
-      ).trim()}\n`,
-    );
-    group.kinds.push({ slug: `reference/${name}`, name, about });
+    group.kinds.push({ slug: `reference/${name}`, name, short, about });
   }
+  writeFileSync(
+    join(contentDir, "reference", vocabulary, "meta.json"),
+    `${JSON.stringify(
+      {
+        title: group.label,
+        defaultOpen: false,
+        pages: group.kinds.map((k) => k.short),
+      },
+      null,
+      2,
+    )}\n`,
+  );
   groups.push(group);
 }
-/** Links inside tables are turned into HTML later, by `fieldList`. */
-function relinkOutsideTables(text: string): string {
-  return text
-    .split("\n")
-    .map((line) => (line.startsWith("| `") ? line : relink(line)))
-    .join("\n");
-}
 
-/** Turns root-relative Markdown links `](/foo)` into `](https://hari.wiki/foo)` outside code fences. */
-function absolutizeLinks(text: string): string {
-  let inFence = false;
-  return text
-    .split("\n")
-    .map((line) => {
-      if (/^\s*```/.test(line)) {
-        inFence = !inFence;
-        return line;
-      }
-      if (inFence) return line;
-      return line.replace(/\]\(\/([^)\s]*)\)/g, `](${SITE}/$1)`);
-    })
-    .join("\n");
-}
-
-/** Converts a Starlight .md/.mdx doc file into clean standalone Markdown for AI ingestion. */
-function renderRawDoc(filePath: string): {
-  title: string;
-  description: string;
-  markdown: string;
-} {
-  const raw = readFileSync(filePath, "utf8");
-  const fmMatch = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(raw);
-  const frontmatter = fmMatch?.[1] ?? "";
-  let body = fmMatch?.[2] ?? raw;
-
-  const parseField = (key: string) => {
-    const match = new RegExp(`^${key}:\\s*(.+)$`, "m").exec(frontmatter);
-    if (!match?.[1]) return "";
-    const val = match[1].trim();
-    return val.startsWith('"') && val.endsWith('"')
-      ? (JSON.parse(val) as string)
-      : val.replace(/^'|'$/g, "");
-  };
-  const title = parseField("title");
-  const description = parseField("description");
-
-  // Resolve `import foo from "./path?raw";` so <Code code={foo} ... /> expands cleanly.
-  const rawImports = new Map<string, string>();
-  body = body.replace(
-    /^import\s+(\w+)\s+from\s+["']([^"']+)\?raw["'];?\s*$/gm,
-    (_, ident: string, rel: string) => {
-      const targetPath = resolve(dirname(filePath), rel);
-      rawImports.set(ident, readFileSync(targetPath, "utf8").trimEnd());
-      return "";
-    },
-  );
-  body = body.replace(/^import\s+.*$/gm, "");
-
-  // Expand <Code code={ident} lang="..." title="..." /> into fenced code blocks.
-  body = body.replace(
-    /^([ \t]*)<Code\s+code=\{(\w+)\}\s+lang="([^"]+)"(?:\s+title="([^"]+)")?\s*\/>/gm,
-    (_, indent: string, ident: string, lang: string, codeTitle?: string) => {
-      const snippet = rawImports.get(ident) ?? "";
-      const indented = snippet
-        .split("\n")
-        .map((line) => (line ? `${indent}${line}` : ""))
-        .join("\n");
-      const label = codeTitle ? `${indent}\`${codeTitle}\`\n\n` : "";
-      return `${label}${indent}\`\`\`${lang}\n${indented}\n${indent}\`\`\``;
-    },
-  );
-
-  // Unwrap Starlight <Steps>, <Tabs>, and <TabItem>.
-  body = body.replace(/<\/?Steps>\s*/g, "");
-  body = body.replace(/<Tabs[^>]*>\s*/g, "");
-  body = body.replace(/<\/Tabs>\s*/g, "");
-  body = body.replace(
-    /^[ \t]*<TabItem\s+label="([^"]+)">\s*\n([\s\S]*?)^[ \t]*<\/TabItem>/gm,
-    (_, label: string, inner: string) => {
-      const lines = inner.split("\n");
-      const nonEmpty = lines.filter((line) => line.trim().length > 0);
-      const minIndent = nonEmpty.reduce(
-        (min, line) => Math.min(min, /^ */.exec(line)?.[0].length ?? 0),
-        Infinity,
-      );
-      const dedented = lines
-        .map((line) => (minIndent < Infinity ? line.slice(minIndent) : line))
-        .join("\n")
-        .trim();
-      return `### ${label}\n\n${dedented}\n`;
-    },
-  );
-
-  // Convert Starlight admonitions (:::note[Title] ... :::) to standard blockquotes.
-  const admonitionLabels: Record<string, string> = {
-    note: "Note",
-    tip: "Tip",
-    caution: "Caution",
-    danger: "Warning",
-  };
-  body = body.replace(
-    /^:::(note|tip|caution|danger)(?:\[([^\]]+)\])?\n([\s\S]*?)^:::\s*$/gm,
-    (_, kind: string, customTitle: string | undefined, content: string) => {
-      const heading = customTitle ?? admonitionLabels[kind] ?? "Note";
-      const lines = content
-        .trim()
-        .split("\n")
-        .map((line) => (line ? `> ${line}` : ">"));
-      return `> **${heading}:**\n>\n${lines.join("\n")}`;
-    },
-  );
-
-  const cleaned = absolutizeLinks(body).replace(/\n{3,}/g, "\n\n").trim();
-  const header = [
-    title ? `# ${title}` : "",
-    description ? `> ${description}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-  return {
-    title,
-    description,
-    markdown: `${header ? `${header}\n\n` : ""}${cleaned}\n`,
-  };
-}
-
-page(
+writeDoc(
   "reference/shared.md",
   "Shared fields and shapes",
   "The fields every kind takes, the shapes they share, and the record itself.",
-  "REFERENCE.md",
-  withFields(relinkOutsideTables(rest.join("\n"))),
+  relink(rest.join("\n")),
 );
-writeFileSync(
-  join(publicDir, "reference/shared.md"),
-  `${absolutizeLinks(
-    [
-      "# Shared fields and shapes",
-      "> The fields every kind takes, the shapes they share, and the record itself.",
-      relink(rest.join("\n")).trim(),
-    ].join("\n\n"),
-  ).trim()}\n`,
-);
+
 const count = groups.reduce((sum, { kinds }) => sum + kinds.length, 0);
 const domainLabels = groups
   .filter(({ label }) => label !== "Core")
@@ -505,11 +412,11 @@ const domainList =
   domainLabels.length > 1
     ? `${domainLabels.slice(0, -1).join(", ")} or ${domainLabels.at(-1)}`
     : (domainLabels[0] ?? "");
-page(
+
+writeDoc(
   "reference/index.md",
   "Every kind of fact",
   `All ${count} kinds of fact a .hari record can hold.`,
-  "REFERENCE.md",
   [
     `A record holds the core kinds and one other set: ${domainList}. There are ${count} kinds in all. Most also take the same [shared fields](/reference/shared/).`,
     ...groups.map(({ label, about, kinds }) =>
@@ -522,45 +429,67 @@ page(
   ].join("\n\n"),
 );
 
-// Raw Markdown mirrors of the specification, glossary, governance, and full reference.
-const writeSpecMirror = (outFile: string, specFile: string) => {
-  const md = `${absolutizeLinks(relink(read(specFile))).trim()}\n`;
-  writeFileSync(join(publicDir, outFile), md);
-  return md;
-};
-const specMd = writeSpecMirror("spec.md", "SPEC.md");
-const glossaryMd = writeSpecMirror("glossary.md", "GLOSSARY.md");
-const governanceMd = writeSpecMirror("governance.md", "GOVERNANCE.md");
-const referenceMd = writeSpecMirror("reference.md", "REFERENCE.md");
-
-// Raw Markdown mirrors of all guides and examples.md.
-const GUIDE_SECTIONS: { section: string; slugs: string[] }[] = [
-  {
-    section: "Start here",
-    slugs: ["start", "use-cases", "architecture", "vocabularies"],
-  },
-  {
-    section: "Trust & privacy",
-    slugs: ["trust", "keys-and-lifecycle", "privacy", "share"],
-  },
-  { section: "Build & integrate", slugs: ["make", "read", "import", "tooling"] },
-];
-const guideMeta = new Map<
-  string,
-  { title: string; description: string; markdown: string }
->();
-for (const { slugs } of GUIDE_SECTIONS) {
-  for (const slug of slugs) {
-    const mdPath = join(docs, "guides", `${slug}.md`);
-    const mdxPath = join(docs, "guides", `${slug}.mdx`);
-    const filePath = existsSync(mdPath) ? mdPath : mdxPath;
-    const rendered = renderRawDoc(filePath);
-    guideMeta.set(slug, rendered);
-    writeFileSync(join(publicDir, "guides", `${slug}.md`), rendered.markdown);
-  }
-}
-const examplesDoc = renderRawDoc(join(docs, "examples.md"));
-writeFileSync(join(publicDir, "examples.md"), examplesDoc.markdown);
+// Bloody navigation meta.json files
+writeFileSync(
+  join(contentDir, "guides/meta.json"),
+  `${JSON.stringify(
+    {
+      title: "Guides",
+      defaultOpen: true,
+      pages: [
+        "---Start here---",
+        "start",
+        "use-cases",
+        "architecture",
+        "vocabularies",
+        "---Trust & privacy---",
+        "trust",
+        "keys-and-lifecycle",
+        "privacy",
+        "share",
+        "---Build & integrate---",
+        "make",
+        "read",
+        "import",
+        "tooling",
+      ],
+    },
+    null,
+    2,
+  )}\n`,
+);
+writeFileSync(
+  join(contentDir, "reference/meta.json"),
+  `${JSON.stringify(
+    {
+      title: "Kinds of fact",
+      defaultOpen: false,
+      pages: ["index", "shared", ...groups.map((g) => g.vocab)],
+    },
+    null,
+    2,
+  )}\n`,
+);
+writeFileSync(
+  join(contentDir, "meta.json"),
+  `${JSON.stringify(
+    {
+      pages: [
+        "guides",
+        "---Try it---",
+        "examples",
+        "---The format---",
+        "spec",
+        "glossary",
+        "governance",
+        "---Reference---",
+        "reference",
+      ],
+    },
+    null,
+    2,
+  )}\n`,
+);
 
 const availableExamples = Object.entries(names)
   .filter(([name]) => existsSync(join(spec, `test/vectors/${name}.hari`)))
@@ -568,75 +497,6 @@ const availableExamples = Object.entries(names)
     name,
     label: label.charAt(0).toUpperCase() + label.slice(1),
   }));
-
-// llms.txt (llmstxt.org index) and llms-full.txt (single-fetch complete Markdown corpus).
-const llmsTxt = [
-  "# .hari",
-  "",
-  `> An open file format (spec v${manifest.specVersion}) for verifiable, signed history across ${manifest.vocabularies.length} vocabularies and ${count} fact kinds—built on in-toto statements, RFC 8785 canonical JSON, DSSEv1 Ed25519 signatures, and 5 explicit trust levels (0–4).`,
-  "",
-  "Every documentation page on `hari.wiki` has a clean Markdown twin (`.md`), all schemas are published as JSON Schema Draft 2020-12 at `https://hari.wiki/schema/<vocab>/<kind>/v0.1.json`, and all 25 signed test vectors are served directly under `https://hari.wiki/examples/`. For single-shot ingestion, fetch [`llms-full.txt`](https://hari.wiki/llms-full.txt).",
-  "",
-  "## Full documentation",
-  "",
-  `- [Complete documentation & 165-kind reference (single file)](${SITE}/llms-full.txt): All guides, examples overview, full specification, glossary, governance, and all ${count} fact kind schemas in one Markdown document.`,
-  `- [Vocabulary registry (JSON)](${SITE}/vocabularies.json): Machine-readable manifest of all ${manifest.vocabularies.length} vocabularies, maturity stages, ${count} fact kinds, 21 qualified roles, authority-party bindings, and display hints.`,
-  `- [Top-level record JSON Schema](${SITE}/schema/record/v0.1.json): JSON Schema Draft 2020-12 for a \`.hari\` record envelope.`,
-  "",
-  ...GUIDE_SECTIONS.flatMap(({ section, slugs }) => [
-    `## ${section}`,
-    "",
-    ...slugs.map((slug) => {
-      const meta = guideMeta.get(slug)!;
-      return `- [${meta.title}](${SITE}/guides/${slug}.md): ${meta.description}`;
-    }),
-    "",
-  ]),
-  "## Specification & reference",
-  "",
-  `- [Specification](${SITE}/spec.md): Normative specification for \`.hari\` files, \`.hari.zip\` bundles, signing, verification, trust levels (0–4), checkpoints, key rotation, and privacy.`,
-  `- [Full 165-kind reference](${SITE}/reference.md): Complete field tables for all ${count} fact kinds across ${manifest.vocabularies.length} vocabularies, plus shared fields and record shapes. Individual kinds are also served at \`${SITE}/reference/<vocab>/<kind>.md\`.`,
-  `- [Shared fields and shapes](${SITE}/reference/shared.md): Shared fields accepted by every fact kind plus \`$party\`, \`$identifier\`, \`$attachment\`, \`$commitment\`, and \`$signed\`.`,
-  `- [Glossary](${SITE}/glossary.md): Plain-language definitions of every term used by the \`.hari\` format.`,
-  `- [Governance & conformance](${SITE}/governance.md): Conformance requirements for readers and writers, maturity stages, and how the format evolves.`,
-  `- [Example files overview](${SITE}/examples.md): Guide to all ${availableExamples.length} signed \`.hari\` and \`.hari.zip\` test vectors.`,
-  "",
-  "## Vocabularies",
-  "",
-  ...manifest.vocabularies.map(
-    (v) =>
-      `- \`${v.name}\` (${v.status}, ${v.kinds.length} kinds): ${v.summary} Schemas: \`${SITE}/schema/${v.name}/<kind>/v0.1.json\`.`,
-  ),
-  "",
-  "## Optional",
-  "",
-  `- [Example signers key registry](${SITE}/examples/keys.json): Public keys, roles, rotation windows, and revocation metadata for all ${availableExamples.length} test vectors.`,
-  ...availableExamples.map(
-    ({ name, label }) =>
-      `- [${label} (\`${name}.hari\`)](${SITE}/examples/${name}.hari): Signed test vector ([expected output](${SITE}/examples/${name}.expected.json)).`,
-  ),
-  `- [Specification repository on GitHub](${REPO}): Source of truth for schemas, scripts (\`verify.mjs\`, \`inspect.mjs\`, \`convert-openbadges.mjs\`), and test vectors.`,
-  "",
-].join("\n");
-writeFileSync(join(publicDir, "llms.txt"), llmsTxt);
-
-const llmsFullTxt = [
-  "# .hari — Complete Documentation",
-  "",
-  `> Canonical site: ${SITE} | Specification version: ${manifest.specVersion} | Vocabularies: ${manifest.vocabularies.length} | Fact kinds: ${count} | Signed test vectors: ${availableExamples.length}`,
-  `> Machine-readable registry: ${SITE}/vocabularies.json | Record schema: ${SITE}/schema/record/v0.1.json | Fact schemas: ${SITE}/schema/<vocab>/<kind>/v0.1.json | Index: ${SITE}/llms.txt`,
-  "",
-  ...GUIDE_SECTIONS.flatMap(({ slugs }) =>
-    slugs.map((slug) => `---\n\n<!-- source: ${SITE}/guides/${slug}.md -->\n\n${guideMeta.get(slug)!.markdown.trim()}`),
-  ),
-  `---\n\n<!-- source: ${SITE}/examples.md -->\n\n${examplesDoc.markdown.trim()}`,
-  `---\n\n<!-- source: ${SITE}/spec.md -->\n\n${specMd.trim()}`,
-  `---\n\n<!-- source: ${SITE}/glossary.md -->\n\n${glossaryMd.trim()}`,
-  `---\n\n<!-- source: ${SITE}/governance.md -->\n\n${governanceMd.trim()}`,
-  `---\n\n<!-- source: ${SITE}/reference.md -->\n\n${referenceMd.trim()}`,
-  "",
-].join("\n\n");
-writeFileSync(join(publicDir, "llms-full.txt"), llmsFullTxt);
 
 writeFileSync(
   join(generated, "examples.json"),
@@ -651,6 +511,346 @@ writeFileSync(
     })),
   ),
 );
+
+// --- Generate HTML fragments for main.blood's /, /open, and /create routes ---
+// Dynamically imported after src/generated/vocabularies.ts is written (clean CI checkouts).
+const [{ STARTER_PRESETS }, { gistOf, titleOf }, { LEVELS, readRecord }, { signers }] =
+  await Promise.all([
+    import("../src/reader/create.ts"),
+    import("../src/reader/describe.ts"),
+    import("../src/reader/read.ts"),
+    import("../src/reader/render.ts"),
+  ]);
+
+const escHtml = (text: string) =>
+  text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+
+const vectorKeys = JSON.parse(read("test/vectors/keys.json")) as Keys;
+const houseRaw = read("test/vectors/house.hari");
+const cloverRaw = read("test/vectors/clover.hari");
+const caseRaw = read("test/vectors/case.hari");
+
+const heroDemos = [
+  { id: "cow", label: "A cow", file: "clover.hari", raw: cloverRaw, kind: "animal/identity", from: '"Clover"', to: '"Daisy"' },
+  { id: "house", label: "A house", file: "house.hari", raw: houseRaw, kind: "property/inspection", from: '"Water marks in the cellar"', to: '"Dry throughout"' },
+  { id: "case", label: "A legal case", file: "case.hari", raw: caseRaw, kind: "case/filing", from: '"Scheduling order"', to: '"Dismissal"' },
+].map(({ raw, kind, ...demo }) => {
+  const { statements } = JSON.parse(raw) as HariRecord;
+  const signed = statements.find(({ statement }) =>
+    statement.predicateType.includes(`/${kind}/`),
+  )!;
+  const { nonce, recordedAt, method, ...facts } = signed.statement.predicate;
+  const text = JSON.stringify({ ...facts, method, recordedAt, nonce }, null, 2);
+  return { ...demo, signed, text };
+});
+
+const houseReading = await readRecord(
+  JSON.parse(houseRaw),
+  vectorKeys,
+  schemas as Schemas,
+);
+const shownFacts = houseReading.facts.filter(({ kind }) =>
+  kind.startsWith("property/"),
+);
+const MEANINGS = [
+  "Nobody you know signed it.",
+  "One known party says so.",
+  "A second party agrees.",
+  "Someone qualified says so: a vet, a court, a registry.",
+  "A laboratory settled it, on a sample tied to this animal.",
+];
+const USE_CASES = [
+  {
+    tag: "property · infrastructure",
+    title: "Property & building handovers",
+    text: "Inspectors, contractors, and municipalities sign permits, repairs, and disclosures onto one portable file that passes to the next owner—with tenant names and invoices left out by design.",
+    href: "/open/?file=house",
+    cta: "Open the house example",
+  },
+  {
+    tag: "machinery · valuable · creative",
+    title: "Equipment logbooks & provenance",
+    text: "Mechanics, calibration labs, gem labs, and makers sign service history, authenticity, and editions onto an offline-verifiable asset passport. Private appraisals stay separable.",
+    href: "/open/?file=machine",
+    cta: "Open the CNC mill example",
+  },
+  {
+    tag: "animal",
+    title: "Animals, livestock & DNA proof",
+    text: "Vets sign health events (Level 3) and laboratories sign DNA panels or parentage tied to an active ISO microchip (Level 4 Proven), following the animal across clinics and owners.",
+    href: "/open/?file=dog",
+    cta: "Open the Border Collie example",
+  },
+  {
+    tag: "education · logbook · health",
+    title: "Portable credentials & health",
+    text: "Degrees, pilot hours, and clinical summaries the person actually owns. Names stay isolated in core/party with salted holderCommitment so records can't be swapped between people.",
+    href: "/open/?file=learner",
+    cta: "Open the graduate example",
+  },
+  {
+    tag: "ai · research · media",
+    title: "AI audits, science & journalism",
+    text: "Developers sign model cards while independent auditors append red-team evaluations and incidents without overwriting earlier claims. Built for open science and capture forensics too.",
+    href: "/open/?file=ai",
+    cta: "Open the AI model example",
+  },
+  {
+    tag: "case · organization · supply · environment",
+    title: "Legal evidence, compliance & MRV",
+    text: "Signed chain of custody supporting FRE 902(14), append-only compliance audit trails, hardware firmware seals, lot lab assays, and carbon MRV that survive vendor and board turnover.",
+    href: "/open/?file=case",
+    cta: "Open the legal case example",
+  },
+];
+const COMPARISONS = [
+  {
+    versus: "vs. PDFs & folders",
+    text: "Tamper-evident, machine-readable, multi-party signed, and schema-validated—not static files anyone can quietly edit.",
+  },
+  {
+    versus: "vs. SaaS portals",
+    text: "Verifies offline forever with $0 hosting or rent. Records survive vendor shutdowns and the holder controls what gets redacted.",
+  },
+  {
+    versus: "vs. Blockchains & NFTs",
+    text: "Zero gas fees, zero public PII leakage, private by default—plain JSON and ZIP files you can email or keep on a drive.",
+  },
+  {
+    versus: "vs. Single-claim VCs",
+    text: "Models an entire longitudinal, multi-issuer history—with retractions, disputes, checkpoints, and attachments in one file.",
+  },
+];
+const START_LINKS = [
+  { href: "/guides/use-cases/", title: "Use cases & comparisons", text: "Where .hari fits best, and how it compares to PDFs, SaaS, blockchains, and VCs." },
+  { href: "/guides/architecture/", title: "How .hari works", text: "Envelope anatomy, DSSEv1 + RFC 8785 signing, .hari.zip bundles, and links." },
+  { href: "/guides/vocabularies/", title: `${groups.length} vocabularies`, text: `Explore core plus 19 domains (${count} kinds) and external codes.` },
+  { href: "/guides/keys-and-lifecycle/", title: "Keys & checkpoints", text: "Key rotation, compromise timestamps, statusCheck, and silent-omission proofs." },
+  { href: "/guides/privacy/", title: "Privacy & commitments", text: "Keep PII in core/party, prevent credential swapping, and redact safely." },
+  { href: "/create/", title: "Create & sign a file", text: "Generate an Ed25519 key and build a signed .hari.zip right in your browser." },
+];
+
+const HOME_HTML = `
+<section class="hari-hero">
+  <div class="hari-inner hari-hero-grid">
+    <div>
+      <span class="hari-badge">v0.1 draft · ${groups.length} vocabularies · ${count} fact kinds</span>
+      <h1>Records anyone can read, and nobody can quietly change</h1>
+      <p class="hari-lead">
+        A <code>.hari</code> file holds the verifiable, append-only history of an
+        animal, property, legal case, machine, credential, clinical summary, AI
+        model, and more. Plain JSON, with every fact signed.
+      </p>
+      <p class="hari-cta-row">
+        <a class="hari-btn" href="/guides/start/">Read the guide</a>
+        <a class="hari-btn plain" href="/create/">Create a file</a>
+        <a class="hari-btn plain" href="/open/">Open a file</a>
+      </p>
+      <p class="hari-draft">Version 0.1 is a draft. Don't rely on it for real records yet.</p>
+    </div>
+
+    <div class="hari-demo-card" id="demo" data-demos="${escHtml(JSON.stringify(heroDemos))}" data-keys="${escHtml(JSON.stringify(vectorKeys))}">
+      <div class="hari-demo-head">
+        <div class="hari-tabs" role="group" aria-label="Example">
+          ${heroDemos
+            .map(
+              ({ id, label }, i) =>
+                `<button type="button" data-demo="${i}" id="demo-${id}" aria-pressed="${i === 0 ? "true" : "false"}">${escHtml(label)}</button>`,
+            )
+            .join("")}
+        </div>
+        <span class="hari-live-pill">Ed25519 · Live</span>
+      </div>
+      <label for="demo-text">One fact from <code id="demo-file">${escHtml(heroDemos[0]!.file)}</code>. Change anything.</label>
+      <textarea id="demo-text" spellcheck="false" autocapitalize="off" autocomplete="off" rows="9">${escHtml(heroDemos[0]!.text)}</textarea>
+      <p class="hari-verdict" id="demo-verdict" role="status">Signed by example-farm, and unchanged since.</p>
+      <div class="hari-try">
+        <button type="button" id="demo-lie">Change a fact</button>
+        <button type="button" id="demo-layout">Change the layout</button>
+        <button type="button" id="demo-reset">Put it back</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="hari-section">
+  <div class="hari-inner hari-trust-grid">
+    <div>
+      <h2>Each fact shows who stands behind it</h2>
+      <p class="hari-desc">This is a made-up house. The owner says it has never flooded. The inspector disagrees, and both stay on the record.</p>
+      <ol class="facts">
+        ${shownFacts
+          .map(
+            (fact) => `<li><div class="fact">
+              <b>${escHtml(titleOf(fact.kind))}</b>
+              <span class="gist">${escHtml(gistOf(fact.kind, fact.predicate))}</span>
+              <span class="who">${escHtml(signers(fact).text)}${fact.isDisputed ? '. <span class="bad">Disputed by example-inspector</span>' : ""}</span>
+              <span class="level"><span class="bar" aria-hidden="true">${[1, 2, 3, 4].map((l) => `<i${l <= fact.level ? ' class="on"' : ""}></i>`).join("")}</span>${fact.level}, ${escHtml(LEVELS[fact.level]!)}</span>
+            </div></li>`,
+          )
+          .join("")}
+      </ol>
+      <p style="margin-top:1.25rem"><a class="hari-btn plain" href="/open/?file=house">Open the whole file</a></p>
+    </div>
+    <div>
+      <h2>Five levels of trust</h2>
+      <p class="hari-desc">Your app works the level out from the signatures and its own list of people it trusts. A file can't claim one for itself.</p>
+      <ol class="hari-levels" reversed>
+        ${LEVELS.map((name, level) => ({ name, level, meaning: MEANINGS[level]! }))
+          .reverse()
+          .map(
+            ({ name, level, meaning }) =>
+              `<li style="--level:${level}"><span class="hari-lvl-num">${level}</span><span><strong>${escHtml(name)}</strong><span class="meaning">${escHtml(meaning)}</span></span></li>`,
+          )
+          .join("")}
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="hari-section alt">
+  <div class="hari-inner">
+    <div class="hari-head-row">
+      <div>
+        <h2>Built for records that change hands</h2>
+        <p class="hari-desc" style="margin-bottom:0">Whenever an asset, credential, or investigation outlives one owner or software vendor, <code>.hari</code> lets independent parties sign their own facts into one portable file—no shared database or blockchain required.</p>
+      </div>
+      <a class="hari-btn plain" href="/guides/use-cases/">All use cases →</a>
+    </div>
+    <ul class="hari-grid-3">
+      ${USE_CASES.map(
+        (u) => `<li><a class="hari-card" href="${u.href}"><span class="hari-tag">${escHtml(u.tag)}</span><b>${escHtml(u.title)}</b><p>${escHtml(u.text)}</p><span class="hari-arrow">${escHtml(u.cta)} →</span></a></li>`,
+      ).join("")}
+    </ul>
+    <div class="hari-compare">
+      <h3>Why <code>.hari</code> instead of…</h3>
+      <ul class="hari-grid-4">
+        ${COMPARISONS.map(
+          (c) => `<li class="hari-compare-item"><b>${escHtml(c.versus)}</b><p>${escHtml(c.text)}</p></li>`,
+        ).join("")}
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="hari-section">
+  <div class="hari-inner">
+    <h2>Start building</h2>
+    <ul class="hari-grid-3">
+      ${START_LINKS.map(
+        (l) => `<li><a class="hari-card" href="${l.href}"><b>${escHtml(l.title)}</b><p>${escHtml(l.text)}</p><span class="hari-arrow">→</span></a></li>`,
+      ).join("")}
+    </ul>
+  </div>
+</section>
+<script defer src="/assets/hero.js"></script>
+`.trim();
+
+const OPEN_HTML = `
+<div class="hari-app-page" id="opener">
+  <h1>Open a file</h1>
+  <p>Your file stays on this device. The page reads it here and sends nothing. Need one to try? <a href="/create/">Create and sign a record in your browser</a>.</p>
+  <div class="drop" id="drop">
+    <p><strong>Drop a <code>.hari</code> or <code>.hari.zip</code> here</strong></p>
+    <label class="hari-btn" for="file">Choose a file</label>
+    <input class="sr-only" type="file" id="file" accept=".hari,.zip,.json" />
+  </div>
+  <p class="examples">
+    Or try an example:
+    ${availableExamples.map(({ name, label }) => `<button type="button" data-example="${escHtml(name)}">${escHtml(label)}</button>`).join("")}
+  </p>
+  <p class="error" id="error" role="alert" hidden></p>
+  <div id="result" aria-live="polite" tabindex="-1"></div>
+  <details class="keys">
+    <summary><strong>Keys you know</strong></summary>
+    <p>A signature means something only if you know whose key made it. This page knows the made-up signers in the example files, and nobody else. Add a <code>keys.json</code> to check a real one. <a href="/guides/trust/">How that works</a></p>
+    <label class="hari-btn plain" for="keys">Add keys.json</label>
+    <input class="sr-only" type="file" id="keys" accept=".json" />
+    <p id="keys-status" role="status"></p>
+  </details>
+</div>
+<script defer src="/assets/open.js"></script>
+`.trim();
+
+const CREATE_HTML = `
+<div class="hari-app-page" id="creator">
+  <h1>Create a file</h1>
+  <p class="creator-note">Everything runs locally in your browser with WebCrypto Ed25519—nothing is sent over the network. The browser generates a <strong>throwaway ephemeral keypair</strong> that is discarded when you leave this page (for real records, store a persistent key with <a href="/guides/make/">your own signer</a>).</p>
+  <div class="presets" id="presets">
+    <span>Start from a template:</span>
+    ${STARTER_PRESETS.map((p) => `<button type="button" data-preset="${escHtml(p.id)}">${escHtml(p.label)}</button>`).join("")}
+  </div>
+  <section class="panel" aria-labelledby="step-subject">
+    <div class="panel-head">
+      <h2 id="step-subject">1. Subject &amp; signer</h2>
+      <div class="key-pill"><code id="key-fingerprint">Generating Ed25519 key…</code><button type="button" class="mini-btn" id="regen-key">New keypair</button></div>
+    </div>
+    <div class="grid-2">
+      <label class="field"><span>Vocabulary</span><select id="vocabulary"></select></label>
+      <label class="field"><span>Subject kind</span><select id="subject-kind"></select></label>
+      <label class="field"><span>Signer party ID</span><input type="text" id="signer-party" placeholder="my-organization" spellcheck="false" /></label>
+      <label class="field"><span>Key ID</span><input type="text" id="signer-keyid" placeholder="browser-ed25519-..." spellcheck="false" /></label>
+    </div>
+    <div class="roles-wrap">
+      <span class="field-label">Qualified roles in <code>keys.json</code> <small>(leave unchecked for Level 1 · Claimed, or pick a qualified role for Level 3 · Authoritative)</small></span>
+      <div class="role-chips" id="role-chips"></div>
+    </div>
+  </section>
+  <section class="panel" aria-labelledby="step-facts">
+    <div class="panel-head">
+      <h2 id="step-facts">2. Facts</h2>
+      <button type="button" class="mini-btn accent" id="add-fact">+ Add fact</button>
+    </div>
+    <p class="panel-hint"><code>core/genesis</code> is created and signed automatically as statement 1. Add domain or core facts below—fields are generated directly from each kind's JSON Schema.</p>
+    <div id="facts-list" class="facts-list"></div>
+  </section>
+  <section class="panel output-panel" aria-labelledby="step-output">
+    <div class="panel-head">
+      <h2 id="step-output">3. Sign &amp; verify</h2>
+      <button type="button" class="hari-btn" id="sign-btn">Sign &amp; verify</button>
+    </div>
+    <div id="status-box" class="status-box" role="status" aria-live="polite">Signing starter record…</div>
+    <div class="actions-row" id="download-actions" hidden>
+      <button type="button" class="hari-btn" id="open-in-reader">Open &amp; verify in reader →</button>
+      <button type="button" class="hari-btn plain" id="dl-hari">Download .hari</button>
+      <button type="button" class="hari-btn plain" id="dl-zip">Download .hari.zip</button>
+      <button type="button" class="hari-btn plain" id="dl-keys">Download keys.json</button>
+    </div>
+    <div class="previews" id="previews" hidden>
+      <details open><summary><span>Signed <code>.hari</code> JSON</span><button type="button" class="mini-btn" id="copy-hari">Copy</button></summary><pre id="preview-hari"></pre></details>
+      <details><summary><span>Public <code>keys.json</code></span><button type="button" class="mini-btn" id="copy-keys">Copy</button></summary><pre id="preview-keys"></pre></details>
+    </div>
+  </section>
+</div>
+<script defer src="/assets/create.js"></script>
+`.trim();
+
+const MARK_SVG = readFileSync(join(root, "src/assets/mark.svg"), "utf8").trim();
+
+const bloodRaw = (name: string, text: string) => {
+  if (text.includes('"####')) {
+    throw new Error(`Fragment ${name} contains raw-string terminator`);
+  }
+  return `pub const ${name}: str = r####"${text}"####\n`;
+};
+
+writeFileSync(
+  join(root, "fragments.blood"),
+  [
+    "/// Generated by scripts/sync.ts — HTML fragments for /, /open, and /create.",
+    "namespace docs",
+    "",
+    bloodRaw("MARK_SVG", MARK_SVG),
+    bloodRaw("HOME_HTML", HOME_HTML),
+    bloodRaw("OPEN_HTML", OPEN_HTML),
+    bloodRaw("CREATE_HTML", CREATE_HTML),
+  ].join("\n"),
+);
+
 console.log(
-  `Synced ${count} kinds, ${guideMeta.size} guides, llms.txt & llms-full.txt from ${spec}`,
+  `Synced ${count} kinds, ${GUIDE_SLUGS.length} guides, Bloody content/ & fragments.blood from ${spec}`,
 );

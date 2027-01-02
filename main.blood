@@ -1,0 +1,133 @@
+/// https://hari.wiki — built with Bloody on Blood.
+namespace docs
+
+priv const ABOUT: str = "An open file format for verifiable, signed history across 20 vocabularies—animals, property, legal cases, machinery, valuables, education, health, AI, and more."
+
+priv const HEAD_TAGS: str = r#"<meta http-equiv="Content-Security-Policy" content="connect-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'">
+<link rel="stylesheet" href="/assets/hari.css">"#
+
+priv const FOOTER_HTML: str = r#"<p>Zoptiks maintains the format and this site. The words come from <a href="https://github.com/zoptiks/hari">zoptiks/hari</a>, where anyone can suggest a change. Licensed under Apache 2.0 · Built with <a href="https://bloodydocs.com">Bloody</a> · For AI agents: <a href="/llms.txt">llms.txt</a> · <a href="/llms-full.txt">llms-full.txt</a> · <a href="/vocabularies.json">vocabularies.json</a>.</p>"#
+
+pub fn home_page(site: bloody.Site, src: bloody.Source) -> str {
+    let _ = site
+    let _ = src
+    HOME_HTML.clone()
+}
+
+pub fn home_md(site: bloody.Site, src: bloody.Source) -> str {
+    let _ = site
+    let _ = src
+    r#"# .hari — Signed records anyone can read
+
+An open, append-only JSON file format for verifiable history across 20 vocabularies (165 fact kinds), built on in-toto statements, RFC 8785 canonical JSON, DSSEv1 Ed25519 signatures, and 5 explicit trust levels (0–4).
+
+- [What .hari is for](/guides/start/)
+- [Use cases & comparisons](/guides/use-cases/)
+- [Create & sign a file in your browser](/create/)
+- [Open & verify a file in your browser](/open/)
+- [All 25 example files](/examples/)
+- [Specification](/spec/)
+- [Every kind of fact (165 kinds)](/reference/)
+- [Vocabulary registry (JSON)](/vocabularies.json)
+"#.clone()
+}
+
+pub fn open_page(site: bloody.Site, src: bloody.Source) -> str {
+    let _ = site
+    let _ = src
+    OPEN_HTML.clone()
+}
+
+pub fn open_md(site: bloody.Site, src: bloody.Source) -> str {
+    let _ = site
+    let _ = src
+    r#"# Open a file
+
+Read and verify a `.hari` or `.hari.zip` record locally in your browser. Nothing leaves your device.
+
+- Drop any `.hari` or `.hari.zip` file to verify Ed25519 signatures, JSON Schema Draft 2020-12 compliance, trust levels 0–4, retractions, disputes, checkpoints, and attachment SHA-256 digests.
+- Load any of the 25 published example files directly via `/open/?file=<name>`.
+- Need a file to try? Use [Create a file](/create/).
+"#.clone()
+}
+
+pub fn create_page(site: bloody.Site, src: bloody.Source) -> str {
+    let _ = site
+    let _ = src
+    CREATE_HTML.clone()
+}
+
+pub fn create_md(site: bloody.Site, src: bloody.Source) -> str {
+    let _ = site
+    let _ = src
+    r#"# Create a file
+
+Build, sign, and verify a `.hari` or `.hari.zip` record locally in your browser using WebCrypto Ed25519 across all 19 domain vocabularies and 165 fact kinds.
+
+- Start from 6 templates (dog, house, CNC mill, sapphire ring, degree, AI model) or pick any vocabulary.
+- Generates an ephemeral Ed25519 keypair locally, validates every fact against its JSON Schema, and exports `.hari`, `.hari.zip` (with SHA-256 attachments), and `keys.json`.
+"#.clone()
+}
+
+pub fn site() -> bloody.Site {
+    bloody.Site {
+        title: ".hari",
+        description: ABOUT.clone(),
+        origin: "https://hari.wiki",
+        trailing_slash: true,
+        content: "content",
+        base_url: "",
+        public_dir: "public",
+        out: "out",
+        github: "https://github.com/zoptiks/hari",
+        logo: MARK_SVG.clone(),
+        favicon: ["/favicon.svg"],
+        image: "/card.png",
+        image_alt: ".hari — Records anyone can read, and nobody can quietly change.",
+        head: HEAD_TAGS.clone(),
+        footer_html: FOOTER_HTML.clone(),
+        edit_url: "https://github.com/zoptiks/hari-wiki/edit/main/content",
+        theme: bloody.ui.with(bloody.ui.Options {
+            layout: .Notebook,
+            accent: "#d76d77",
+            open_level: 1,
+            actions: true,
+            assistants: true,
+            prefetch: false,
+        }),
+        links: [
+            bloody.Link { text: "Guides", url: "/guides/start/" },
+            bloody.Link { text: "Reference", url: "/reference/" },
+            bloody.Link { text: "Spec", url: "/spec/" },
+            bloody.Link { text: "Create", url: "/create/" },
+            bloody.Link { text: "Open a file", url: "/open/", button: true },
+        ],
+        routes: [
+            bloody.Route {
+                url: "/",
+                title: "Signed records anyone can read",
+                description: ABOUT.clone(),
+                render: docs.home_page,
+                markdown: .Some(docs.home_md),
+            },
+            bloody.Route {
+                url: "/open",
+                title: "Open a file",
+                description: "Read a .hari file in your browser, and check every signature in it.",
+                render: docs.open_page,
+                markdown: .Some(docs.open_md),
+            },
+            bloody.Route {
+                url: "/create",
+                title: "Create a file",
+                description: "Build, sign, and verify a .hari or .hari.zip record in your browser with WebCrypto Ed25519.",
+                render: docs.create_page,
+                markdown: .Some(docs.create_md),
+            },
+        ],
+    }
+}
+
+pub fn main() -> u8 needs { bloody.System } {
+    bloody.run(docs.site())
+}

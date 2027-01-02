@@ -1,0 +1,19 @@
+/// The .hari documentation site, built with Bloody (https://bloodydocs.com).
+Package {
+    name: "docs"
+    version: "0.1.0"
+    entry: "docs.main"
+    toolchain: "0.0.26"
+    deps: [
+        Dep {
+            name: "bloody"
+            source: .Git { url: "https://github.com/madster456/bloody.git", tag: "v0.3.4", path: "packages/bloody" }
+            caps: [.Clock, .Env, .Fs, .Net, .Process, .Stdio]
+        }
+        Dep {
+            name: "bloody.ui"
+            source: .Git { url: "https://github.com/madster456/bloody.git", tag: "v0.3.4", path: "packages/ui" }
+            caps: [.Clock, .Env, .Fs, .Net, .Process, .Stdio]
+        }
+    ]
+}

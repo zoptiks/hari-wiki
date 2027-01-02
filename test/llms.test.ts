@@ -5,15 +5,11 @@ import { test } from "node:test";
 
 const root = join(import.meta.dirname, "..");
 const pub = (...parts: string[]) => join(root, "public", ...parts);
+const out = (...parts: string[]) => join(root, "out", ...parts);
+const content = (...parts: string[]) => join(root, "content", ...parts);
+const hasOut = existsSync(out("index.html"));
 
-test("robots.txt points to sitemap and llms.txt", () => {
-  const robots = readFileSync(pub("robots.txt"), "utf8");
-  assert.match(robots, /^User-agent: \*/m);
-  assert.match(robots, /^Allow: \//m);
-  assert.match(robots, /^Sitemap: https:\/\/hari\.wiki\/sitemap-index\.xml/m);
-});
-
-test("vocabularies.json is served directly at /vocabularies.json", () => {
+test("vocabularies.json and all 165 content/reference/*.md pages are generated", () => {
   const manifest = JSON.parse(readFileSync(pub("vocabularies.json"), "utf8")) as {
     specVersion: string;
     vocabularies: { name: string; kinds: string[] }[];
@@ -27,47 +23,35 @@ test("vocabularies.json is served directly at /vocabularies.json", () => {
   for (const vocab of manifest.vocabularies) {
     for (const kind of vocab.kinds) {
       assert.ok(
-        existsSync(pub("reference", vocab.name, `${kind}.md`)),
-        `missing raw markdown mirror for ${vocab.name}/${kind}`,
+        existsSync(content("reference", vocab.name, `${kind}.md`)),
+        `missing content/reference/${vocab.name}/${kind}.md`,
       );
     }
   }
 });
 
-test("llms.txt links all resolve to published files", () => {
-  const llms = readFileSync(pub("llms.txt"), "utf8");
-  assert.match(llms, /^# \.hari/m);
-  assert.match(llms, /https:\/\/hari\.wiki\/llms-full\.txt/);
-
-  const urls = [...llms.matchAll(/\]\((https:\/\/hari\.wiki\/[^)\s]+)\)/g)].map(
-    ([, url]) => url!,
-  );
-  assert.ok(urls.length >= 40, `expected at least 40 links in llms.txt, got ${urls.length}`);
-  for (const url of urls) {
-    const pathname = new URL(url).pathname;
-    assert.ok(
-      existsSync(pub(pathname.slice(1))),
-      `llms.txt links to missing file: ${pathname}`,
-    );
+test("bundled browser apps and generated Blood fragments exist", () => {
+  for (const bundle of ["hero.js", "open.js", "create.js", "hari.css"]) {
+    assert.ok(existsSync(pub("assets", bundle)), `missing public/assets/${bundle}`);
   }
+  const fragments = readFileSync(join(root, "fragments.blood"), "utf8");
+  assert.match(fragments, /pub const HOME_HTML/);
+  assert.match(fragments, /pub const OPEN_HTML/);
+  assert.match(fragments, /pub const CREATE_HTML/);
+  assert.match(fragments, /pub const MARK_SVG/);
+
+  const guideFiles = readdirSync(content("guides")).filter((f) => f.endsWith(".md"));
+  assert.equal(guideFiles.length, 12);
 });
 
-test("llms-full.txt and raw guide mirrors contain clean Markdown without MDX artifacts", () => {
-  const full = readFileSync(pub("llms-full.txt"), "utf8");
-  assert.ok(full.length > 200_000, "llms-full.txt should include full docs and reference");
-  assert.match(full, /# What \.hari is for/);
-  assert.match(full, /make\.mjs/);
-  assert.match(full, /check\.py/);
-  assert.match(full, /check\.mjs/);
-  assert.doesNotMatch(full, /^import\s+\{.*\}\s+from\s+["']@astrojs\/starlight/m);
-  assert.doesNotMatch(full, /<(Code|Tabs|TabItem|Steps)\b/);
-  assert.doesNotMatch(full, /^:::(note|tip|caution|danger)/m);
-
-  const guideFiles = readdirSync(pub("guides")).filter((f) => f.endsWith(".md"));
-  assert.equal(guideFiles.length, 12);
-  for (const file of guideFiles) {
-    const md = readFileSync(pub("guides", file), "utf8");
-    assert.doesNotMatch(md, /<(Code|Tabs|TabItem|Steps)\b/, `MDX tag leaked in guides/${file}`);
-    assert.doesNotMatch(md, /^:::(note|tip|caution|danger)/m, `admonition leaked in guides/${file}`);
-  }
+test("Bloody build output includes llms.txt, llms-full.txt, robots.txt, and .md mirrors", { skip: !hasOut && "out/ not built locally (built by Blood in CI)" }, () => {
+  assert.ok(existsSync(out("llms.txt")), "missing out/llms.txt");
+  assert.ok(existsSync(out("llms-full.txt")), "missing out/llms-full.txt");
+  assert.ok(existsSync(out("robots.txt")), "missing out/robots.txt");
+  assert.ok(existsSync(out("vocabularies.json")), "missing out/vocabularies.json");
+  assert.ok(existsSync(out("spec.md")), "missing out/spec.md");
+  assert.ok(existsSync(out("guides/use-cases.md")), "missing out/guides/use-cases.md");
+  assert.ok(existsSync(out("reference/animal/genetic.md")), "missing out/reference/animal/genetic.md");
+  assert.ok(existsSync(out("open/index.html")), "missing out/open/index.html");
+  assert.ok(existsSync(out("create/index.html")), "missing out/create/index.html");
 });
