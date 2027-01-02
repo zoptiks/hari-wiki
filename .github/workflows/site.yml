@@ -39,9 +39,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run prepare-site
       - name: Compile and build Bloody site (try Blood 0.0.30 first, fallback to 0.0.26)
+        working-directory: site
         run: |
           blood --version
-          # First test if Bloody builds cleanly under latest Blood 0.0.30 by testing package.blood
+          # First test if Bloody builds cleanly under latest Blood 0.0.30 by testing site/package.blood
           if sed 's/toolchain: "0.0.26"/toolchain: "0.0.30"/' package.blood > package.blood.030 \
              && mv package.blood.030 package.blood \
              && blood pkg lock \

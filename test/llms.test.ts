@@ -34,7 +34,7 @@ test("bundled browser apps and generated Blood fragments exist", () => {
   for (const bundle of ["hero.js", "open.js", "create.js", "hari.css"]) {
     assert.ok(existsSync(pub("assets", bundle)), `missing public/assets/${bundle}`);
   }
-  const fragments = readFileSync(join(root, "fragments.blood"), "utf8");
+  const fragments = readFileSync(join(root, "site/fragments.blood"), "utf8");
   assert.match(fragments, /pub const HOME_HTML/);
   assert.match(fragments, /pub const OPEN_HTML/);
   assert.match(fragments, /pub const CREATE_HTML/);

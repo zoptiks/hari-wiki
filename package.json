@@ -10,9 +10,9 @@
     "sync": "node scripts/sync.ts",
     "bundle": "node scripts/bundle.ts",
     "prepare-site": "pnpm sync && pnpm bundle",
-    "build": "pnpm prepare-site && blood run -- build",
-    "dev": "pnpm prepare-site && blood run -- dev",
-    "check": "blood run -- check",
+    "build": "pnpm prepare-site && (cd site && blood run -- build)",
+    "dev": "pnpm prepare-site && (cd site && blood run -- dev)",
+    "check": "cd site && blood run -- check",
     "test": "node --test",
     "typecheck": "tsc --noEmit",
     "links": "node scripts/links.ts"

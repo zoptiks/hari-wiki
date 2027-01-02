@@ -10,7 +10,10 @@ out/
 .spec/
 content/
 src/generated/
-fragments.blood
+site/fragments.blood
+site/package.lock
+site/.blood/
+site/.bloody/
 public/examples/
 public/schema/
 public/vocabularies.json
