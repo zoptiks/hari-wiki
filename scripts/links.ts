@@ -11,7 +11,11 @@ const pages = readdirSync(dist, { recursive: true, encoding: "utf8" }).filter(
 );
 for (const page of pages) {
   const html = readFileSync(join(dist, page), "utf8");
-  for (const [, href = ""] of html.matchAll(/<a\s[^>]*?href="([^"]+)"/g)) {
+  const refs = [
+    ...html.matchAll(/<a\s[^>]*?href="([^"]+)"/g),
+    ...html.matchAll(/<link\s[^>]*?rel="alternate"[^>]*?href="([^"]+)"/g),
+  ];
+  for (const [, href = ""] of refs) {
     const url = new URL(href, `https://hari.wiki/${page.replace(/index\.html$/, "")}`);
     if (url.host !== "hari.wiki") continue;
     let file = join(dist, decodeURIComponent(url.pathname));

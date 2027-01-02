@@ -33,6 +33,7 @@ export default defineConfig({
         "./src/styles/site.css",
       ],
       components: {
+        Head: "./src/components/Head.astro",
         Header: "./src/components/Header.astro",
         PageFrame: "./src/components/PageFrame.astro",
         TwoColumnContent: "./src/components/TwoColumnContent.astro",

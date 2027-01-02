@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://hari.wiki/sitemap-index.xml
+
+# AI / LLM documentation index
+# https://hari.wiki/llms.txt
+# https://hari.wiki/llms-full.txt

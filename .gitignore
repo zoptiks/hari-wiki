@@ -12,3 +12,13 @@ src/content/docs/governance.md
 src/content/docs/reference/
 public/examples/
 public/schema/
+public/guides/
+public/reference/
+public/vocabularies.json
+public/llms.txt
+public/llms-full.txt
+public/spec.md
+public/glossary.md
+public/governance.md
+public/reference.md
+public/examples.md

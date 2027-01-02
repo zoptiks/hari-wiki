@@ -8,7 +8,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 /*
  * Copies the specification, schemas and example files from zoptiks/hari and
@@ -18,6 +18,7 @@ import { join } from "node:path";
  */
 
 const root = join(import.meta.dirname, "..");
+const SITE = "https://hari.wiki";
 const REPO = "https://github.com/zoptiks/hari";
 let spec = process.env.HARI_SPEC_DIR ?? "";
 if (!spec) {
@@ -29,25 +30,39 @@ if (!spec) {
 const docs = join(root, "src/content/docs");
 const generated = join(root, "src/generated");
 const reference = join(docs, "reference");
+const publicDir = join(root, "public");
 for (const path of [
   generated,
   reference,
-  join(root, "public/schema"),
-  join(root, "public/examples"),
+  join(publicDir, "schema"),
+  join(publicDir, "examples"),
+  join(publicDir, "guides"),
+  join(publicDir, "reference"),
+  join(publicDir, "vocabularies.json"),
+  join(publicDir, "llms.txt"),
+  join(publicDir, "llms-full.txt"),
+  join(publicDir, "spec.md"),
+  join(publicDir, "glossary.md"),
+  join(publicDir, "governance.md"),
+  join(publicDir, "reference.md"),
+  join(publicDir, "examples.md"),
 ]) {
   rmSync(path, { recursive: true, force: true });
 }
 mkdirSync(generated, { recursive: true });
 mkdirSync(reference, { recursive: true });
+mkdirSync(join(publicDir, "guides"), { recursive: true });
+mkdirSync(join(publicDir, "reference"), { recursive: true });
 
 const read = (path: string) => readFileSync(join(spec, path), "utf8");
 
-// Example files and schemas, served as they are.
-cpSync(join(spec, "schema"), join(root, "public/schema"), { recursive: true });
-cpSync(join(spec, "test/vectors"), join(root, "public/examples"), {
+// Example files, schemas, and vocabulary manifest, served as they are.
+cpSync(join(spec, "schema"), join(publicDir, "schema"), { recursive: true });
+cpSync(join(spec, "test/vectors"), join(publicDir, "examples"), {
   recursive: true,
 });
-rmSync(join(root, "public/examples/README.md"), { force: true });
+cpSync(join(spec, "vocabularies.json"), join(publicDir, "vocabularies.json"));
+rmSync(join(publicDir, "examples/README.md"), { force: true });
 
 const schemas: Record<string, object> = {};
 for (const path of readdirSync(join(spec, "schema"), {
@@ -102,7 +117,7 @@ const PAGES: Record<string, string> = {
   "GOVERNANCE.md": "/governance/",
   "REFERENCE.md": "/reference/",
   "test/vectors": "/examples/",
-  "vocabularies.json": `${REPO}/blob/main/vocabularies.json`,
+  "vocabularies.json": "/vocabularies.json",
   scripts: `${REPO}/tree/main/scripts`,
   schema: `${REPO}/tree/main/schema`,
 };
@@ -289,12 +304,14 @@ for (const section of sections) {
     kinds: [] as Kind[],
   };
   mkdirSync(join(reference, vocabulary), { recursive: true });
+  mkdirSync(join(publicDir, "reference", vocabulary), { recursive: true });
   for (const text of kinds) {
     const [title = "", , about = "", , links = "", ...body] = text.split("\n");
     const name = title.replaceAll("`", "");
     const example = examples.get(name);
     const schema = /\]\((schema\/[^)]+)\)/.exec(links)?.[1] ?? "";
     const address = /`(https:[^`]+)`/.exec(links)?.[1] ?? "";
+    const rawBody = relinkOutsideTables(body.join("\n"));
     page(
       `reference/${name}.md`,
       name,
@@ -304,7 +321,7 @@ for (const section of sections) {
         about,
         `Its address in a file is \`${address}\`. Check one against its [JSON Schema](/${schema}).`,
         "## Fields",
-        withFields(relinkOutsideTables(body.join("\n"))),
+        withFields(rawBody),
         name === "core/genesis"
           ? ""
           : "It also takes the [shared fields](/reference/shared/#shared-fields), such as when it happened and any attachments.",
@@ -312,6 +329,26 @@ for (const section of sections) {
           ? `## Example\n\nFrom [${names[example.file] ?? example.file} in the example files](/open/?file=${example.file}).\n\n\`\`\`json\n${JSON.stringify(example.predicate, null, 2)}\n\`\`\``
           : "",
       ].join("\n\n"),
+    );
+    writeFileSync(
+      join(publicDir, "reference", `${name}.md`),
+      `${absolutizeLinks(
+        [
+          `# ${name}`,
+          `> ${about}`,
+          `Its address in a file is \`${address}\`. Check one against its [JSON Schema](/${schema}).`,
+          "## Fields",
+          relink(body.join("\n")).trim(),
+          name === "core/genesis"
+            ? ""
+            : "It also takes the [shared fields](/reference/shared.md#shared-fields), such as when it happened and any attachments.",
+          example
+            ? `## Example\n\nFrom [${names[example.file] ?? example.file}](/examples/${example.file}.hari) ([open in browser](/open/?file=${example.file})).\n\n\`\`\`json\n${JSON.stringify(example.predicate, null, 2)}\n\`\`\``
+            : "",
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
+      ).trim()}\n`,
     );
     group.kinds.push({ slug: `reference/${name}`, name, about });
   }
@@ -325,12 +362,140 @@ function relinkOutsideTables(text: string): string {
     .join("\n");
 }
 
+/** Turns root-relative Markdown links `](/foo)` into `](https://hari.wiki/foo)` outside code fences. */
+function absolutizeLinks(text: string): string {
+  let inFence = false;
+  return text
+    .split("\n")
+    .map((line) => {
+      if (/^\s*```/.test(line)) {
+        inFence = !inFence;
+        return line;
+      }
+      if (inFence) return line;
+      return line.replace(/\]\(\/([^)\s]*)\)/g, `](${SITE}/$1)`);
+    })
+    .join("\n");
+}
+
+/** Converts a Starlight .md/.mdx doc file into clean standalone Markdown for AI ingestion. */
+function renderRawDoc(filePath: string): {
+  title: string;
+  description: string;
+  markdown: string;
+} {
+  const raw = readFileSync(filePath, "utf8");
+  const fmMatch = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(raw);
+  const frontmatter = fmMatch?.[1] ?? "";
+  let body = fmMatch?.[2] ?? raw;
+
+  const parseField = (key: string) => {
+    const match = new RegExp(`^${key}:\\s*(.+)$`, "m").exec(frontmatter);
+    if (!match?.[1]) return "";
+    const val = match[1].trim();
+    return val.startsWith('"') && val.endsWith('"')
+      ? (JSON.parse(val) as string)
+      : val.replace(/^'|'$/g, "");
+  };
+  const title = parseField("title");
+  const description = parseField("description");
+
+  // Resolve `import foo from "./path?raw";` so <Code code={foo} ... /> expands cleanly.
+  const rawImports = new Map<string, string>();
+  body = body.replace(
+    /^import\s+(\w+)\s+from\s+["']([^"']+)\?raw["'];?\s*$/gm,
+    (_, ident: string, rel: string) => {
+      const targetPath = resolve(dirname(filePath), rel);
+      rawImports.set(ident, readFileSync(targetPath, "utf8").trimEnd());
+      return "";
+    },
+  );
+  body = body.replace(/^import\s+.*$/gm, "");
+
+  // Expand <Code code={ident} lang="..." title="..." /> into fenced code blocks.
+  body = body.replace(
+    /^([ \t]*)<Code\s+code=\{(\w+)\}\s+lang="([^"]+)"(?:\s+title="([^"]+)")?\s*\/>/gm,
+    (_, indent: string, ident: string, lang: string, codeTitle?: string) => {
+      const snippet = rawImports.get(ident) ?? "";
+      const indented = snippet
+        .split("\n")
+        .map((line) => (line ? `${indent}${line}` : ""))
+        .join("\n");
+      const label = codeTitle ? `${indent}\`${codeTitle}\`\n\n` : "";
+      return `${label}${indent}\`\`\`${lang}\n${indented}\n${indent}\`\`\``;
+    },
+  );
+
+  // Unwrap Starlight <Steps>, <Tabs>, and <TabItem>.
+  body = body.replace(/<\/?Steps>\s*/g, "");
+  body = body.replace(/<Tabs[^>]*>\s*/g, "");
+  body = body.replace(/<\/Tabs>\s*/g, "");
+  body = body.replace(
+    /^[ \t]*<TabItem\s+label="([^"]+)">\s*\n([\s\S]*?)^[ \t]*<\/TabItem>/gm,
+    (_, label: string, inner: string) => {
+      const lines = inner.split("\n");
+      const nonEmpty = lines.filter((line) => line.trim().length > 0);
+      const minIndent = nonEmpty.reduce(
+        (min, line) => Math.min(min, /^ */.exec(line)?.[0].length ?? 0),
+        Infinity,
+      );
+      const dedented = lines
+        .map((line) => (minIndent < Infinity ? line.slice(minIndent) : line))
+        .join("\n")
+        .trim();
+      return `### ${label}\n\n${dedented}\n`;
+    },
+  );
+
+  // Convert Starlight admonitions (:::note[Title] ... :::) to standard blockquotes.
+  const admonitionLabels: Record<string, string> = {
+    note: "Note",
+    tip: "Tip",
+    caution: "Caution",
+    danger: "Warning",
+  };
+  body = body.replace(
+    /^:::(note|tip|caution|danger)(?:\[([^\]]+)\])?\n([\s\S]*?)^:::\s*$/gm,
+    (_, kind: string, customTitle: string | undefined, content: string) => {
+      const heading = customTitle ?? admonitionLabels[kind] ?? "Note";
+      const lines = content
+        .trim()
+        .split("\n")
+        .map((line) => (line ? `> ${line}` : ">"));
+      return `> **${heading}:**\n>\n${lines.join("\n")}`;
+    },
+  );
+
+  const cleaned = absolutizeLinks(body).replace(/\n{3,}/g, "\n\n").trim();
+  const header = [
+    title ? `# ${title}` : "",
+    description ? `> ${description}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return {
+    title,
+    description,
+    markdown: `${header ? `${header}\n\n` : ""}${cleaned}\n`,
+  };
+}
+
 page(
   "reference/shared.md",
   "Shared fields and shapes",
   "The fields every kind takes, the shapes they share, and the record itself.",
   "REFERENCE.md",
   withFields(relinkOutsideTables(rest.join("\n"))),
+);
+writeFileSync(
+  join(publicDir, "reference/shared.md"),
+  `${absolutizeLinks(
+    [
+      "# Shared fields and shapes",
+      "> The fields every kind takes, the shapes they share, and the record itself.",
+      relink(rest.join("\n")).trim(),
+    ].join("\n\n"),
+  ).trim()}\n`,
 );
 const count = groups.reduce((sum, { kinds }) => sum + kinds.length, 0);
 const domainLabels = groups
@@ -356,16 +521,123 @@ page(
     ),
   ].join("\n\n"),
 );
+
+// Raw Markdown mirrors of the specification, glossary, governance, and full reference.
+const writeSpecMirror = (outFile: string, specFile: string) => {
+  const md = `${absolutizeLinks(relink(read(specFile))).trim()}\n`;
+  writeFileSync(join(publicDir, outFile), md);
+  return md;
+};
+const specMd = writeSpecMirror("spec.md", "SPEC.md");
+const glossaryMd = writeSpecMirror("glossary.md", "GLOSSARY.md");
+const governanceMd = writeSpecMirror("governance.md", "GOVERNANCE.md");
+const referenceMd = writeSpecMirror("reference.md", "REFERENCE.md");
+
+// Raw Markdown mirrors of all guides and examples.md.
+const GUIDE_SECTIONS: { section: string; slugs: string[] }[] = [
+  { section: "Start here", slugs: ["start", "architecture", "vocabularies"] },
+  {
+    section: "Trust & privacy",
+    slugs: ["trust", "keys-and-lifecycle", "privacy", "share"],
+  },
+  { section: "Build & integrate", slugs: ["make", "read", "import", "tooling"] },
+];
+const guideMeta = new Map<
+  string,
+  { title: string; description: string; markdown: string }
+>();
+for (const { slugs } of GUIDE_SECTIONS) {
+  for (const slug of slugs) {
+    const mdPath = join(docs, "guides", `${slug}.md`);
+    const mdxPath = join(docs, "guides", `${slug}.mdx`);
+    const filePath = existsSync(mdPath) ? mdPath : mdxPath;
+    const rendered = renderRawDoc(filePath);
+    guideMeta.set(slug, rendered);
+    writeFileSync(join(publicDir, "guides", `${slug}.md`), rendered.markdown);
+  }
+}
+const examplesDoc = renderRawDoc(join(docs, "examples.md"));
+writeFileSync(join(publicDir, "examples.md"), examplesDoc.markdown);
+
+const availableExamples = Object.entries(names)
+  .filter(([name]) => existsSync(join(spec, `test/vectors/${name}.hari`)))
+  .map(([name, label]) => ({
+    name,
+    label: label.charAt(0).toUpperCase() + label.slice(1),
+  }));
+
+// llms.txt (llmstxt.org index) and llms-full.txt (single-fetch complete Markdown corpus).
+const llmsTxt = [
+  "# .hari",
+  "",
+  `> An open file format (spec v${manifest.specVersion}) for verifiable, signed history across ${manifest.vocabularies.length} vocabularies and ${count} fact kinds—built on in-toto statements, RFC 8785 canonical JSON, DSSEv1 Ed25519 signatures, and 5 explicit trust levels (0–4).`,
+  "",
+  "Every documentation page on `hari.wiki` has a clean Markdown twin (`.md`), all schemas are published as JSON Schema Draft 2020-12 at `https://hari.wiki/schema/<vocab>/<kind>/v0.1.json`, and all 25 signed test vectors are served directly under `https://hari.wiki/examples/`. For single-shot ingestion, fetch [`llms-full.txt`](https://hari.wiki/llms-full.txt).",
+  "",
+  "## Full documentation",
+  "",
+  `- [Complete documentation & 165-kind reference (single file)](${SITE}/llms-full.txt): All guides, examples overview, full specification, glossary, governance, and all ${count} fact kind schemas in one Markdown document.`,
+  `- [Vocabulary registry (JSON)](${SITE}/vocabularies.json): Machine-readable manifest of all ${manifest.vocabularies.length} vocabularies, maturity stages, ${count} fact kinds, 21 qualified roles, authority-party bindings, and display hints.`,
+  `- [Top-level record JSON Schema](${SITE}/schema/record/v0.1.json): JSON Schema Draft 2020-12 for a \`.hari\` record envelope.`,
+  "",
+  ...GUIDE_SECTIONS.flatMap(({ section, slugs }) => [
+    `## ${section}`,
+    "",
+    ...slugs.map((slug) => {
+      const meta = guideMeta.get(slug)!;
+      return `- [${meta.title}](${SITE}/guides/${slug}.md): ${meta.description}`;
+    }),
+    "",
+  ]),
+  "## Specification & reference",
+  "",
+  `- [Specification](${SITE}/spec.md): Normative specification for \`.hari\` files, \`.hari.zip\` bundles, signing, verification, trust levels (0–4), checkpoints, key rotation, and privacy.`,
+  `- [Full 165-kind reference](${SITE}/reference.md): Complete field tables for all ${count} fact kinds across ${manifest.vocabularies.length} vocabularies, plus shared fields and record shapes. Individual kinds are also served at \`${SITE}/reference/<vocab>/<kind>.md\`.`,
+  `- [Shared fields and shapes](${SITE}/reference/shared.md): Shared fields accepted by every fact kind plus \`$party\`, \`$identifier\`, \`$attachment\`, \`$commitment\`, and \`$signed\`.`,
+  `- [Glossary](${SITE}/glossary.md): Plain-language definitions of every term used by the \`.hari\` format.`,
+  `- [Governance & conformance](${SITE}/governance.md): Conformance requirements for readers and writers, maturity stages, and how the format evolves.`,
+  `- [Example files overview](${SITE}/examples.md): Guide to all ${availableExamples.length} signed \`.hari\` and \`.hari.zip\` test vectors.`,
+  "",
+  "## Vocabularies",
+  "",
+  ...manifest.vocabularies.map(
+    (v) =>
+      `- \`${v.name}\` (${v.status}, ${v.kinds.length} kinds): ${v.summary} Schemas: \`${SITE}/schema/${v.name}/<kind>/v0.1.json\`.`,
+  ),
+  "",
+  "## Optional",
+  "",
+  `- [Example signers key registry](${SITE}/examples/keys.json): Public keys, roles, rotation windows, and revocation metadata for all ${availableExamples.length} test vectors.`,
+  ...availableExamples.map(
+    ({ name, label }) =>
+      `- [${label} (\`${name}.hari\`)](${SITE}/examples/${name}.hari): Signed test vector ([expected output](${SITE}/examples/${name}.expected.json)).`,
+  ),
+  `- [Specification repository on GitHub](${REPO}): Source of truth for schemas, scripts (\`verify.mjs\`, \`inspect.mjs\`, \`convert-openbadges.mjs\`), and test vectors.`,
+  "",
+].join("\n");
+writeFileSync(join(publicDir, "llms.txt"), llmsTxt);
+
+const llmsFullTxt = [
+  "# .hari — Complete Documentation",
+  "",
+  `> Canonical site: ${SITE} | Specification version: ${manifest.specVersion} | Vocabularies: ${manifest.vocabularies.length} | Fact kinds: ${count} | Signed test vectors: ${availableExamples.length}`,
+  `> Machine-readable registry: ${SITE}/vocabularies.json | Record schema: ${SITE}/schema/record/v0.1.json | Fact schemas: ${SITE}/schema/<vocab>/<kind>/v0.1.json | Index: ${SITE}/llms.txt`,
+  "",
+  ...GUIDE_SECTIONS.flatMap(({ slugs }) =>
+    slugs.map((slug) => `---\n\n<!-- source: ${SITE}/guides/${slug}.md -->\n\n${guideMeta.get(slug)!.markdown.trim()}`),
+  ),
+  `---\n\n<!-- source: ${SITE}/examples.md -->\n\n${examplesDoc.markdown.trim()}`,
+  `---\n\n<!-- source: ${SITE}/spec.md -->\n\n${specMd.trim()}`,
+  `---\n\n<!-- source: ${SITE}/glossary.md -->\n\n${glossaryMd.trim()}`,
+  `---\n\n<!-- source: ${SITE}/governance.md -->\n\n${governanceMd.trim()}`,
+  `---\n\n<!-- source: ${SITE}/reference.md -->\n\n${referenceMd.trim()}`,
+  "",
+].join("\n\n");
+writeFileSync(join(publicDir, "llms-full.txt"), llmsFullTxt);
+
 writeFileSync(
   join(generated, "examples.json"),
-  JSON.stringify(
-    Object.entries(names)
-      .filter(([name]) => existsSync(join(spec, `test/vectors/${name}.hari`)))
-      .map(([name, label]) => ({
-        name,
-        label: label.charAt(0).toUpperCase() + label.slice(1),
-      })),
-  ),
+  JSON.stringify(availableExamples),
 );
 writeFileSync(
   join(generated, "reference.json"),
@@ -376,4 +648,6 @@ writeFileSync(
     })),
   ),
 );
-console.log(`Synced ${count} kinds from ${spec}`);
+console.log(
+  `Synced ${count} kinds, ${guideMeta.size} guides, llms.txt & llms-full.txt from ${spec}`,
+);
