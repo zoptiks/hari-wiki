@@ -64,7 +64,7 @@ test("llms-full.txt and raw guide mirrors contain clean Markdown without MDX art
   assert.doesNotMatch(full, /^:::(note|tip|caution|danger)/m);
 
   const guideFiles = readdirSync(pub("guides")).filter((f) => f.endsWith(".md"));
-  assert.equal(guideFiles.length, 11);
+  assert.equal(guideFiles.length, 12);
   for (const file of guideFiles) {
     const md = readFileSync(pub("guides", file), "utf8");
     assert.doesNotMatch(md, /<(Code|Tabs|TabItem|Steps)\b/, `MDX tag leaked in guides/${file}`);

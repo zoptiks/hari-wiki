@@ -57,6 +57,8 @@ your only copy of anything in it yet.
 
 ## Where to go next
 
+- [Use cases & comparisons](/guides/use-cases/) for real-world deployments and how `.hari` compares to PDFs, SaaS, blockchains, and VCs.
+- [Create a file](/create/) to generate an Ed25519 key and sign a `.hari.zip` right in your browser.
 - [Open a file](/open/) and explore all 25 example records (165/165 kinds) in your browser.
 - [How a .hari file works](/guides/architecture/) for the envelope, signing, and `.hari.zip` format.
 - [Make your first record](/guides/make/) with a short script.

@@ -57,6 +57,7 @@ export default defineConfig({
           label: "Start here",
           items: [
             "guides/start",
+            "guides/use-cases",
             "guides/architecture",
             "guides/vocabularies",
           ],

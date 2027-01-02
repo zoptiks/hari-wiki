@@ -21,13 +21,75 @@ const MEANINGS = [
   "A laboratory settled it, on a sample tied to this animal.",
 ];
 const vocabCount = reference.length;
+const USE_CASES = [
+  {
+    tag: "property · infrastructure",
+    title: "Property & building handovers",
+    text: "Inspectors, contractors, and municipalities sign permits, repairs, and disclosures onto one portable file that passes to the next owner—with tenant names and invoices left out by design.",
+    href: "/open/?file=house",
+    cta: "Open the house example",
+  },
+  {
+    tag: "machinery · valuable · creative",
+    title: "Equipment logbooks & provenance",
+    text: "Mechanics, calibration labs, gem labs, and makers sign service history, authenticity, and editions onto an offline-verifiable asset passport. Private appraisals stay separable.",
+    href: "/open/?file=machine",
+    cta: "Open the CNC mill example",
+  },
+  {
+    tag: "animal",
+    title: "Animals, livestock & DNA proof",
+    text: "Vets sign health events (Level 3) and laboratories tie DNA parentage and clear genetic panels to an ISO microchip (Level 4 Proven), following the animal across clinics and owners.",
+    href: "/open/?file=dog",
+    cta: "Open the Border Collie example",
+  },
+  {
+    tag: "education · logbook · health",
+    title: "Portable credentials & health",
+    text: "Degrees, pilot hours, and clinical summaries the person actually owns. Names stay isolated in core/party with salted holderCommitment so records can't be swapped between people.",
+    href: "/open/?file=learner",
+    cta: "Open the graduate example",
+  },
+  {
+    tag: "ai · research · media",
+    title: "AI audits, science & journalism",
+    text: "Developers sign model cards while independent auditors append red-team evaluations and incidents without overwriting earlier claims. Built for open science and capture forensics too.",
+    href: "/open/?file=ai",
+    cta: "Open the AI model example",
+  },
+  {
+    tag: "case · estate · supply · environment",
+    title: "Evidence, supply chains & MRV",
+    text: "Signed chain of custody aligned with FRE 902(14), hardware firmware seals, lot lab assays, carbon audit reversals, and estate archives that survive vendor and board turnover.",
+    href: "/open/?file=case",
+    cta: "Open the legal case example",
+  },
+];
+const COMPARISONS = [
+  {
+    versus: "vs. PDFs & folders",
+    text: "Tamper-evident, machine-readable, multi-party signed, and schema-validated—not static files anyone can quietly edit.",
+  },
+  {
+    versus: "vs. SaaS portals",
+    text: "Verifies offline forever with $0 hosting or rent. Records survive vendor shutdowns and the holder controls what gets redacted.",
+  },
+  {
+    versus: "vs. Blockchains & NFTs",
+    text: "Zero gas fees, zero public PII leakage, private by default—plain JSON and ZIP files you can email or keep on a drive.",
+  },
+  {
+    versus: "vs. Single-claim VCs",
+    text: "Models an entire longitudinal, multi-issuer history—with retractions, disputes, checkpoints, and attachments in one file.",
+  },
+];
 const LINKS = [
+  { href: "/guides/use-cases/", title: "Use cases & comparisons", text: "Where .hari fits best, and how it compares to PDFs, SaaS, blockchains, and VCs." },
   { href: "/guides/architecture/", title: "How .hari works", text: "Envelope anatomy, DSSEv1 + RFC 8785 signing, .hari.zip bundles, and links." },
   { href: "/guides/vocabularies/", title: `${vocabCount} vocabularies`, text: `Explore core plus 19 domains (${kindCount} kinds) and external codes.` },
   { href: "/guides/keys-and-lifecycle/", title: "Keys & checkpoints", text: "Key rotation, compromise timestamps, statusCheck, and silent-omission proofs." },
   { href: "/guides/privacy/", title: "Privacy & commitments", text: "Keep PII in core/party, prevent credential swapping, and redact safely." },
-  { href: "/guides/make/", title: "Make & read records", text: "Write, sign, and verify .hari files in JavaScript, Python, or the CLI." },
-  { href: "/examples/", title: "25 example files", text: "Open signed .hari.zip records covering all 165 kinds right in your browser." },
+  { href: "/create/", title: "Create & sign a file", text: "Generate an Ed25519 key and build a signed .hari.zip right in your browser." },
 ];
 ---
 
@@ -90,6 +152,48 @@ const LINKS = [
               </li>
             ))}
         </ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="dk-section dk-usecases-section">
+    <div class="dk-inner">
+      <div class="dk-section-head">
+        <div>
+          <h2>Built for records that change hands</h2>
+          <p class="dk-desc">
+            Whenever an asset, credential, or investigation outlives one owner
+            or software vendor, <code>.hari</code> lets independent parties sign
+            their own facts into one portable file—no shared database or
+            blockchain required.
+          </p>
+        </div>
+        <a class="button plain" href="/guides/use-cases/">All use cases →</a>
+      </div>
+
+      <ul class="dk-usecase-grid">
+        {USE_CASES.map(({ tag, title, text, href, cta }) => (
+          <li>
+            <a class="dk-usecase-card" href={href}>
+              <span class="dk-tag">{tag}</span>
+              <b>{title}</b>
+              <p>{text}</p>
+              <span class="dk-arrow">{cta} →</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+
+      <div class="dk-compare">
+        <h3>Why <code>.hari</code> instead of…</h3>
+        <ul class="dk-compare-grid">
+          {COMPARISONS.map(({ versus, text }) => (
+            <li>
+              <b>{versus}</b>
+              <p>{text}</p>
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   </section>
@@ -190,6 +294,108 @@ const LINKS = [
     color: var(--sl-color-gray-2);
     font-size: 0.9rem;
     margin-top: 0.1rem;
+  }
+  .dk-usecases-section {
+    border-top: 1px solid var(--sl-color-hairline);
+    background: color-mix(in srgb, var(--dk-surface) 42%, transparent);
+  }
+  .dk-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .dk-section-head .dk-desc {
+    margin-bottom: 0;
+    max-width: 44rem;
+  }
+  .dk-usecase-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+    gap: 1.25rem;
+    margin: 2rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .dk-usecase-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 1.4rem;
+    border-radius: 16px;
+    border: 1px solid var(--sl-color-hairline);
+    background: var(--dk-surface-elevated);
+    color: inherit;
+    text-decoration: none;
+    transition: border-color 0.18s ease, transform 0.18s ease;
+  }
+  .dk-usecase-card:hover {
+    border-color: var(--dk-primary);
+    transform: translateY(-2px);
+  }
+  .dk-tag {
+    display: inline-block;
+    align-self: flex-start;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--dk-primary) 35%, transparent);
+    background: color-mix(in srgb, var(--dk-primary) 10%, transparent);
+    color: var(--dk-primary);
+    font: 500 0.75rem/1.2 var(--sl-font-mono);
+  }
+  .dk-usecase-card b {
+    display: block;
+    margin-top: 0.85rem;
+    color: var(--sl-color-white);
+    font-size: 1.15rem;
+    font-weight: 600;
+  }
+  .dk-usecase-card p {
+    margin: 0.5rem 0 0;
+    color: var(--sl-color-gray-2);
+    font-size: 0.925rem;
+    line-height: 1.55;
+  }
+  .dk-compare {
+    margin-top: 2.5rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--sl-color-hairline);
+  }
+  .dk-compare h3 {
+    margin: 0;
+    color: var(--sl-color-white);
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+  .dk-compare h3 code {
+    color: var(--dk-primary);
+  }
+  .dk-compare-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 1rem;
+    margin: 1.15rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .dk-compare-grid li {
+    padding: 1.1rem 1.2rem;
+    border-radius: 12px;
+    border: 1px solid var(--sl-color-hairline);
+    background: var(--dk-body);
+  }
+  .dk-compare-grid b {
+    display: block;
+    color: var(--sl-color-white);
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+  .dk-compare-grid p {
+    margin: 0.4rem 0 0;
+    color: var(--sl-color-gray-2);
+    font-size: 0.875rem;
+    line-height: 1.5;
   }
   .dk-links-section {
     border-top: 1px solid var(--sl-color-hairline);

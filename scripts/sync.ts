@@ -535,7 +535,10 @@ const referenceMd = writeSpecMirror("reference.md", "REFERENCE.md");
 
 // Raw Markdown mirrors of all guides and examples.md.
 const GUIDE_SECTIONS: { section: string; slugs: string[] }[] = [
-  { section: "Start here", slugs: ["start", "architecture", "vocabularies"] },
+  {
+    section: "Start here",
+    slugs: ["start", "use-cases", "architecture", "vocabularies"],
+  },
   {
     section: "Trust & privacy",
     slugs: ["trust", "keys-and-lifecycle", "privacy", "share"],
