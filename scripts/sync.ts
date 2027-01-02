@@ -206,8 +206,11 @@ interface Example {
 const examples = new Map<string, Example>();
 const names: Record<string, string> = {
   clover: "the cow",
+  dog: "the Border Collie",
   house: "the house",
+  building: "the mixed-use building",
   case: "the case",
+  suit: "the civil suit",
   machine: "the CNC mill",
   ring: "the sapphire ring",
   learner: "the graduate",
@@ -234,7 +237,7 @@ for (const name of Object.keys(names)) {
     statements: { statement: { predicateType: string; predicate: object } }[];
   };
   for (const { statement } of statements) {
-    const kind = statement.predicateType.split("/hari/")[1]!.replace(/\/v.*/, "");
+    const kind = statement.predicateType.split("/hari/")[1]!.replace(/\/v[0-9.]+$/, "");
     if (!examples.has(kind)) {
       examples.set(kind, { file: name, predicate: statement.predicate });
     }

@@ -57,7 +57,7 @@ your only copy of anything in it yet.
 
 ## Where to go next
 
-- [Open a file](/open/) and explore all 22 example records in your browser.
+- [Open a file](/open/) and explore all 25 example records (165/165 kinds) in your browser.
 - [How a .hari file works](/guides/architecture/) for the envelope, signing, and `.hari.zip` format.
 - [Make your first record](/guides/make/) with a short script.
 - [Read one in your app](/guides/read/), in JavaScript or Python.

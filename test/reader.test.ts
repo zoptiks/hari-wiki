@@ -19,8 +19,11 @@ const keys = json("public/examples/keys.json") as Keys;
 const schemas = json("src/generated/schemas.json") as Schemas;
 const NAMES = [
   "clover",
+  "dog",
   "house",
+  "building",
   "case",
+  "suit",
   "machine",
   "ring",
   "learner",

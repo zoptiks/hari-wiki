@@ -58,22 +58,21 @@ statement?
 ```json
 {
   "holderCommitment": {
-    "algorithm": "sha256",
-    "salt": "9b4d1e2a7c8f0142a6b3c5d7e9f01234",
-    "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    "alg": "sha256",
+    "value": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   }
 }
 ```
 
 The issuer computes `SHA-256(salt || ":" || normalized-holder-identifier)`
-(such as legal name + date of birth or government ID) and embeds only the
-`salt` and `digest`.
+(such as legal name + date of birth or government ID) and embeds the resulting
+digest in `holderCommitment.value`, giving the holder the salt separately.
 
 - **No PII on disk:** Anyone reading the `.hari` file sees only a salted hash—they
   cannot brute-force who the holder is.
 - **Instant verification:** When the holder presents the file alongside their
-  ID to an employer, airline, or clinic, the verifier hashes the presented ID
-  with `salt` and confirms it matches `digest`.
+  ID and salt to an employer, airline, or clinic, the verifier hashes the
+  presented ID with the salt and confirms it matches `value`.
 - **Anti-swap protection:** Bob's credential will never match Alice's identity.
 
 See `holderCommitment` in action in [the graduate example](/open/?file=learner),
