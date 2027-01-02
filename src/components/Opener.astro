@@ -3,7 +3,10 @@ import EXAMPLES from "../generated/examples.json";
 ---
 
 <div class="not-content" id="opener">
-  <p>Your file stays on this device. The page reads it here and sends nothing.</p>
+  <p>
+    Your file stays on this device. The page reads it here and sends nothing.
+    Need one to try? <a href="/create/">Create and sign a record in your browser</a>.
+  </p>
 
   <div class="drop" id="drop">
     <p>Drop a <code>.hari</code> or <code>.hari.zip</code> here</p>
@@ -38,6 +41,11 @@ import EXAMPLES from "../generated/examples.json";
   }
   #opener :is(p, h2, h3, dl, dd) {
     margin: 0;
+  }
+  #opener a {
+    color: var(--dk-primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   #opener .drop {
     display: grid;
@@ -452,6 +460,31 @@ import EXAMPLES from "../generated/examples.json";
 
   import examplesList from "../generated/examples.json";
   const exampleNames = new Set(examplesList.map((e: { name: string }) => e.name));
-  const asked = new URLSearchParams(location.search).get("file");
-  if (asked && exampleNames.has(asked)) openExample(asked);
+  const params = new URLSearchParams(location.search);
+  const asked = params.get("file");
+  if (params.get("created") === "1") {
+    const zipB64 = sessionStorage.getItem("hari:created:zip");
+    const createdKeys = sessionStorage.getItem("hari:created:keys");
+    const createdName = sessionStorage.getItem("hari:created:name") ?? "created.hari.zip";
+    sessionStorage.removeItem("hari:created:zip");
+    sessionStorage.removeItem("hari:created:keys");
+    sessionStorage.removeItem("hari:created:name");
+    if (zipB64) {
+      if (createdKeys) {
+        try {
+          keys = { ...keys, ...(parseStrict(createdKeys) as Keys) };
+          get("keys-status").textContent =
+            "Loaded the ephemeral Ed25519 public key from Create a file.";
+        } catch {
+          // ignore malformed keys
+        }
+      }
+      const binary = atob(zipB64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      void open(createdName, Promise.resolve(bytes.buffer));
+    }
+  } else if (asked && exampleNames.has(asked)) {
+    openExample(asked);
+  }
 </script>

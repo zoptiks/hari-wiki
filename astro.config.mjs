@@ -81,7 +81,11 @@ export default defineConfig({
         },
         {
           label: "Try it",
-          items: [{ label: "Open a file", link: "/open/" }, "examples"],
+          items: [
+            { label: "Open a file", link: "/open/" },
+            { label: "Create a file", link: "/create/" },
+            "examples",
+          ],
         },
         { label: "The format", items: ["spec", "glossary", "governance"] },
         {
