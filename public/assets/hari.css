@@ -1,5 +1,36 @@
-/* Custom styles for .hari interactive pages (/, /open/, /create/) layered cleanly on Bloody's UI. */
+/* Self-hosted TeX Gyre Schola (open-source Century Schoolbook revival, GUST Font License). */
+@font-face {
+  font-family: "Century Schoolbook Web";
+  src: url("/fonts/texgyreschola-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Century Schoolbook Web";
+  src: url("/fonts/texgyreschola-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Century Schoolbook Web";
+  src: url("/fonts/texgyreschola-bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Century Schoolbook Web";
+  src: url("/fonts/texgyreschola-bolditalic.woff2") format("woff2");
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+
+/* Custom styles for .hari interactive pages (/, /open/, /create/) and editorial typography layered on Bloody's UI. */
 :root {
+  --hari-serif: "Century Schoolbook Web", "Century Schoolbook", "New Century Schoolbook", Georgia, serif;
   --hari-accent: #d76d77;
   --hari-gradient: linear-gradient(35.65deg, #3a1c71 -10.94%, #d76d77 61.04%, #ffca7b 133.01%);
   --hari-good: light-dark(#1d6b3c, #1f8a5b);
@@ -11,6 +42,34 @@
   --hari-border: var(--bd-border, light-dark(#e5e5e8, #27272a));
   --hari-text: var(--bd-ink, light-dark(#18181b, #f4f4f5));
   --hari-muted: var(--bd-muted, light-dark(#52525b, #a1a1aa));
+}
+
+/* Editorial hybrid: Century Schoolbook for docs headings & prose; crisp sans for UI chrome and tables; mono for code. */
+.bd-title h1 {
+  font-family: var(--hari-serif);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+}
+.bd-lede {
+  font-family: var(--hari-serif);
+  letter-spacing: -0.005em;
+  line-height: 1.55;
+}
+.bd-prose {
+  font-family: var(--hari-serif);
+  font-size: 1.04rem;
+  line-height: 1.72;
+}
+.bd-prose :is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--hari-serif);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.bd-prose strong { font-weight: 700; }
+.bd-prose :is(code, pre, kbd, samp) { font-family: var(--bd-font-mono); }
+.bd-prose :is(table, button, input, select, [role="tablist"], .bd-tab-bar, .bd-copy, .bd-code-head) {
+  font-family: var(--bd-font-sans);
 }
 
 .sr-only {
@@ -76,18 +135,20 @@
 }
 .hari-hero h1 {
   margin: 0;
-  font-size: clamp(2.2rem, 1.5rem + 2.6vw, 3.6rem);
+  font-family: var(--hari-serif);
+  font-size: clamp(2.15rem, 1.45rem + 2.5vw, 3.45rem);
   font-weight: 700;
-  line-height: 1.06;
-  letter-spacing: -0.03em;
+  line-height: 1.09;
+  letter-spacing: -0.02em;
   color: var(--hari-text);
 }
 .hari-lead {
   margin: 1.15rem 0 0;
   max-width: 34rem;
   color: var(--hari-muted);
-  font-size: 1.08rem;
-  line-height: 1.6;
+  font-family: var(--hari-serif);
+  font-size: 1.1rem;
+  line-height: 1.65;
 }
 .hari-cta-row { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.5rem 0 0; }
 .hari-draft { margin: 1rem 0 0; font-size: 0.88rem; color: var(--hari-muted); }
@@ -169,8 +230,8 @@
 
 .hari-section { padding: clamp(2.75rem, 6vw, 4.5rem) clamp(1.25rem, 4vw, 2.5rem); }
 .hari-section.alt { border-top: 1px solid var(--hari-border); background: color-mix(in srgb, var(--hari-surface) 50%, transparent); }
-.hari-section h2 { margin: 0; font-size: clamp(1.65rem, 1.3rem + 1.2vw, 2.3rem); font-weight: 700; color: var(--hari-text); }
-.hari-desc { margin: 0.75rem 0 1.35rem; max-width: 40rem; color: var(--hari-muted); line-height: 1.6; }
+.hari-section h2 { margin: 0; font-family: var(--hari-serif); font-size: clamp(1.65rem, 1.3rem + 1.2vw, 2.3rem); font-weight: 700; letter-spacing: -0.02em; color: var(--hari-text); }
+.hari-desc { margin: 0.75rem 0 1.35rem; max-width: 40rem; font-family: var(--hari-serif); color: var(--hari-muted); line-height: 1.65; }
 .hari-trust-grid { display: grid; gap: 2.5rem 4rem; }
 @media (min-width: 60rem) { .hari-trust-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); } }
 
@@ -225,14 +286,14 @@
   color: var(--hari-accent);
   font: 500 0.74rem/1.2 ui-monospace, monospace;
 }
-.hari-card b { display: block; margin-top: 0.75rem; font-size: 1.1rem; color: var(--hari-text); }
-.hari-card p { margin: 0.45rem 0 0; font-size: 0.9rem; line-height: 1.55; color: var(--hari-muted); }
+.hari-card b { display: block; margin-top: 0.75rem; font-family: var(--hari-serif); font-size: 1.12rem; color: var(--hari-text); }
+.hari-card p { margin: 0.45rem 0 0; font-family: var(--hari-serif); font-size: 0.94rem; line-height: 1.6; color: var(--hari-muted); }
 .hari-arrow { margin-top: auto; padding-top: 0.85rem; color: var(--hari-accent); font-weight: 600; font-size: 0.9rem; }
 .hari-compare { margin-top: 2.25rem; padding-top: 1.75rem; border-top: 1px solid var(--hari-border); }
-.hari-compare h3 { margin: 0; font-size: 1.2rem; color: var(--hari-text); }
+.hari-compare h3 { margin: 0; font-family: var(--hari-serif); font-size: 1.25rem; letter-spacing: -0.015em; color: var(--hari-text); }
 .hari-compare-item { padding: 1rem 1.1rem; border-radius: 12px; border: 1px solid var(--hari-border); background: var(--hari-body); }
-.hari-compare-item b { display: block; color: var(--hari-text); font-size: 0.94rem; }
-.hari-compare-item p { margin: 0.35rem 0 0; color: var(--hari-muted); font-size: 0.86rem; line-height: 1.5; }
+.hari-compare-item b { display: block; font-family: var(--hari-serif); color: var(--hari-text); font-size: 0.96rem; }
+.hari-compare-item p { margin: 0.35rem 0 0; font-family: var(--hari-serif); color: var(--hari-muted); font-size: 0.89rem; line-height: 1.55; }
 
 /* Fact timeline rows (shared between Home, /open/) */
 ol.facts { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--hari-border); }
@@ -255,7 +316,9 @@ ol.facts > li { border-bottom: 1px solid var(--hari-border); }
 
 /* Interactive app pages (/open/ and /create/) */
 .hari-app-page { max-width: 56rem; margin: 0 auto; padding: 2.25rem clamp(1.25rem, 4vw, 2rem) 4rem; }
-.hari-app-page h1 { margin: 0 0 0.75rem; font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.6rem); color: var(--hari-text); }
+.hari-app-page h1 { margin: 0 0 0.75rem; font-family: var(--hari-serif); font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.6rem); letter-spacing: -0.02em; color: var(--hari-text); }
+#opener #result:focus:not(:focus-visible) { outline: none; }
+#opener #result h2 { font-family: var(--hari-serif); letter-spacing: -0.015em; }
 
 #opener > * + *, #creator > * + * { margin-top: 1.25rem; }
 #opener .drop {
@@ -304,7 +367,7 @@ ol.facts > li { border-bottom: 1px solid var(--hari-border); }
 
 #creator .panel { padding: 1.25rem; border-radius: 14px; border: 1px solid var(--hari-border); background: var(--hari-surface); display: grid; gap: 0.95rem; }
 #creator .panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.7rem; }
-#creator h2 { margin: 0; font-size: 1.2rem; color: var(--hari-text); }
+#creator h2 { margin: 0; font-family: var(--hari-serif); font-size: 1.25rem; letter-spacing: -0.015em; color: var(--hari-text); }
 #creator .panel-hint, #creator .creator-note { margin: 0; color: var(--hari-muted); font-size: 0.92rem; line-height: 1.55; }
 #creator .key-pill { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.45rem 0.25rem 0.75rem; border-radius: 999px; border: 1px solid var(--hari-border); background: var(--hari-body); font-size: 0.8rem; }
 #creator .mini-btn { min-height: 1.85rem; padding: 0.2rem 0.65rem; border-radius: 8px; border: 1px solid var(--hari-border); background: var(--hari-body); color: var(--hari-text); font-size: 0.8rem; font-weight: 500; cursor: pointer; }

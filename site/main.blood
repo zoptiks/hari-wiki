@@ -4,6 +4,8 @@ namespace docs
 priv const ABOUT: str = "An open file format for verifiable, signed history across 20 vocabularies—animals, property, legal cases, machinery, valuables, education, health, AI, and more."
 
 priv const HEAD_TAGS: str = r#"<meta http-equiv="Content-Security-Policy" content="connect-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'">
+<link rel="preload" as="font" type="font/woff2" href="/fonts/texgyreschola-regular.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/fonts/texgyreschola-bold.woff2" crossorigin>
 <link rel="stylesheet" href="/assets/hari.css">"#
 
 priv const FOOTER_HTML: str = r#"<p>Zoptiks maintains the format and this site. The words come from <a href="https://github.com/zoptiks/hari">zoptiks/hari</a>, where anyone can suggest a change. Licensed under Apache 2.0 · Built with <a href="https://bloodydocs.com">Bloody</a> · For AI agents: <a href="/llms.txt">llms.txt</a> · <a href="/llms-full.txt">llms-full.txt</a> · <a href="/vocabularies.json">vocabularies.json</a>.</p>"#

@@ -1,0 +1,4 @@
+TeX Gyre Schola (v2.005) — Century Schoolbook family revival
+Source: GUST e-foundry (https://www.gust.org.pl/projects/e-foundry/tex-gyre/schola)
+License: GUST Font License (GFL) — https://www.gust.org.pl/projects/e-foundry/licenses
+WOFF2 files compressed from the official GUST OpenType (.otf) distribution.
