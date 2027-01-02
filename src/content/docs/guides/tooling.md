@@ -10,14 +10,19 @@ generation, and credential migration.
 
 ## Verify records and schemas (`verify.mjs`)
 
-Run the full conformance suite—schema audit, `REFERENCE.md` drift check, all 22
-`.hari` and `.hari.zip` test vectors, checkpoint negative tests, and converter
-round-trips:
+Run the full conformance suite—schema audit, `REFERENCE.md` drift check, all 25
+`.hari` and `.hari.zip` test vectors, security negative checks, and converter
+round-trips—or verify a single `.hari` file of your own:
 
 ```sh
 git clone https://github.com/zoptiks/hari.git
 cd hari
+
+# Full spec & vector conformance suite
 node scripts/verify.mjs
+
+# Verify a single .hari file against the schemas and your keys.json
+node scripts/verify.mjs path/to/record.hari --keys path/to/keys.json
 ```
 
 `verify.mjs` checks:
@@ -42,40 +47,42 @@ terminal—or export a self-contained HTML report:
 
 ```sh
 # Terminal summary
-node scripts/inspect.mjs test/vectors/learner.hari test/vectors/keys.json
+node scripts/inspect.mjs test/vectors/learner.hari --keys test/vectors/keys.json
 
 # Self-contained offline HTML report
-node scripts/inspect.mjs test/vectors/ring.hari.zip test/vectors/keys.json --html ring-report.html
+node scripts/inspect.mjs test/vectors/ring.hari.zip --keys test/vectors/keys.json --html ring-report.html
 ```
 
-Because `inspect.mjs` reads display hints from `vocabularies.json`, it formats
-records from all 20 vocabularies cleanly without domain-specific code.
+Passing `--keys` is recommended for real files; unexpected positional arguments
+are rejected so a key file is never silently ignored. Because `inspect.mjs`
+reads display hints from `vocabularies.json`, it formats records from all 20
+vocabularies cleanly without domain-specific code.
 
 ## Migrate Open Badges 3.0 credentials (`convert-openbadges.mjs`)
 
 Organizations already issuing [Open Badges 3.0](https://www.imsglobal.org/spec/ob/v3p0/)
-or W3C Verifiable Credentials can convert them into `.hari` `education` records
-while getting an explicit report of every field that could not be mapped
-losslessly:
+or W3C Verifiable Credentials can convert them into an `.hari`
+`education/credential` predicate while getting an explicit report of every
+field that could not be mapped losslessly:
 
 ```sh
-node scripts/convert-openbadges.mjs badge.json --out learner.hari
+# Convert an Open Badges 3.0 JSON file into an education/credential predicate + loss report
+node scripts/convert-openbadges.mjs badge.json --out credential-predicate.json
+
+# Run the built-in round-trip converter self-test
+node scripts/convert-openbadges.mjs --test
 ```
 
 What the converter does:
 
-- Creates a `core/genesis` statement (`vocabulary: "education"`,
-  `subjectKind: "learner"`).
-- Maps issuer metadata into a `core/party` statement and achievement details
-  into `education/credential` (preserving alignment URLs, criteria, and
-  `codes`).
-- Optionally attaches a salted `holderCommitment` from the recipient identity
-  instead of embedding PII in the credential statement.
-- Sets `method: "imported"` and leaves `signatures: []` (level 0) until an
-  issuer or archivist signs the converted statements with their own Ed25519 key.
-- Prints a **loss report** listing any Open Badges fields (such as custom
-  JSON-LD contexts, visual badge styles, or original VC proofs) that were not
-  carried over so nothing is silently dropped.
+- Maps issuer metadata and achievement details into an `education/credential`
+  predicate (preserving alignment frameworks and target names in `codes`).
+- Sets `method: "imported"` so your writer can wrap the predicate in a signed
+  statement inside a learner's `education` record (alongside a `core/genesis`
+  and optional `core/party` / `holderCommitment`).
+- Returns a **loss report (`lost`)** listing any Open Badges fields (such as
+  original VC proofs, `credentialStatus`, or external badge images) that were
+  not carried over so nothing is silently dropped.
 
 ## Regenerate reference docs (`generate-reference.mjs`)
 
@@ -99,7 +106,7 @@ schemas in your own repository:
 - uses: actions/setup-node@v4
   with:
     node-version: "22"
-- run: node scripts/verify.mjs
+- run: node scripts/verify.mjs path/to/record.hari --keys path/to/keys.json
 ```
 
 Because the scripts have zero third-party dependencies, CI runs in a few
@@ -110,4 +117,4 @@ seconds with no package install step.
 - Write and sign your own record in [Make your first record](/guides/make/).
 - Embed verification in JavaScript or Python in
   [Read one in your app](/guides/read/).
-- Inspect all 22 published vectors in [Example files](/examples/).
+- Inspect all 25 published vectors in [Example files](/examples/).

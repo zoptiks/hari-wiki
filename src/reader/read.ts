@@ -147,24 +147,19 @@ export const kindOf = (address: string): string =>
 
 function isKeyValidForSignature(
   known: KnownKey,
-  sigObj: SignatureEntry,
+  _sigObj: SignatureEntry,
   recordedAt: unknown,
 ): boolean {
-  const tsTime =
-    typeof sigObj.timestamp?.time === "string"
-      ? Date.parse(sigObj.timestamp.time)
-      : Number.NaN;
-  const hasTimestamp = !Number.isNaN(tsTime);
-  const effectiveTime = hasTimestamp
-    ? tsTime
-    : typeof recordedAt === "string"
-      ? Date.parse(recordedAt)
-      : Number.NaN;
-
+  // v0.1 browser reader does not yet cryptographically verify RFC 3161 / Rekor
+  // timestamp proofs, so fail closed and ignore unverified timestamp.time (C1).
   if (known.revokedReason === "compromised") {
-    if (!hasTimestamp) return false;
-    if (known.revokedAt && tsTime >= Date.parse(known.revokedAt)) return false;
-  } else if (
+    return false;
+  }
+
+  const effectiveTime =
+    typeof recordedAt === "string" ? Date.parse(recordedAt) : Number.NaN;
+
+  if (
     known.revokedAt &&
     !Number.isNaN(effectiveTime) &&
     effectiveTime >= Date.parse(known.revokedAt)
@@ -403,16 +398,23 @@ export async function readRecord(
 
   const identifier = (value: unknown) =>
     isObject(value) ? JSON.stringify([value.scheme, value.value]) : "";
+  // Latest non-retracted status per (scheme, value) determines active identifiers (M7).
+  const latestIdentifierStatus = new Map<string, unknown>();
+  for (const fact of all) {
+    if (
+      fact.kind !== "core/identifier" ||
+      fact.isRetracted ||
+      signersOf(fact).length === 0
+    ) {
+      continue;
+    }
+    const id = identifier(fact.predicate.identifier);
+    if (id) latestIdentifierStatus.set(id, fact.predicate.status);
+  }
   const known = new Set(
-    all
-      .filter(
-        (fact) =>
-          fact.kind === "core/identifier" &&
-          fact.predicate.status !== "removed" &&
-          !fact.isRetracted &&
-          signersOf(fact).length > 0,
-      )
-      .map((fact) => identifier(fact.predicate.identifier)),
+    [...latestIdentifierStatus.entries()]
+      .filter(([, status]) => status !== "removed")
+      .map(([id]) => id),
   );
   const voicesOf = (fact: Fact): Voice[] =>
     signersOf(fact).map(({ party, roles }) => ({
@@ -463,20 +465,32 @@ export async function readRecord(
     else fact.level = new Set(heard.map(({ party }) => party)).size > 1 ? 2 : 1;
   }
 
-  // Verify core/checkpoint completeness per signer.
+  // Verify core/checkpoint completeness per signer (H6).
+  // Count cryptographically valid signatures ("good" or "revoked") so retroactively
+  // marking an old key compromised does not trigger false omission alarms.
+  const cryptoPartiesOf = (fact: Fact): string[] => [
+    ...new Set(
+      fact.signatures
+        .filter(({ check }) => check === "good" || check === "revoked")
+        .map(({ party }) => party)
+        .filter((party): party is string => Boolean(party)),
+    ),
+  ];
+
   const checkpointsByParty = new Map<string, { fact: Fact; pos: number }[]>();
   for (let pos = 0; pos < all.length; pos++) {
     const fact = all[pos]!;
     if (fact.kind !== "core/checkpoint" || fact.isRetracted) continue;
-    const parties = new Set(signersOf(fact).map(({ party }) => party));
-    for (const party of parties) {
+    for (const party of cryptoPartiesOf(fact)) {
       const list = checkpointsByParty.get(party) ?? [];
       list.push({ fact, pos });
       checkpointsByParty.set(party, list);
     }
   }
 
-  const withheldCount = new Set(record.withheld ?? []).size;
+  const withheldSet = new Set(record.withheld ?? []);
+  const sortStr = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
   for (const [party, list] of checkpointsByParty.entries()) {
     list.sort(
       (a, b) => Number(a.fact.predicate.sequence) - Number(b.fact.predicate.sequence),
@@ -503,19 +517,29 @@ export async function readRecord(
       }
       prevDigest = fact.digest;
 
-      const presentDigests = all
+      const beforeDigests = all
         .slice(0, pos)
         .filter(
           (item) =>
             item.kind !== "core/checkpoint" &&
-            signersOf(item).some((signer) => signer.party === party),
+            cryptoPartiesOf(item).includes(party),
         )
         .map((item) => item.digest);
+      const allPartyDigests =
+        list.length === 1
+          ? all
+              .filter(
+                (item) =>
+                  item.kind !== "core/checkpoint" &&
+                  cryptoPartiesOf(item).includes(party),
+              )
+              .map((item) => item.digest)
+          : beforeDigests;
+      const presentDigests =
+        beforeDigests.length === expectedCount ? beforeDigests : allPartyDigests;
 
       if (presentDigests.length === expectedCount) {
-        const sorted = [...presentDigests].sort((a, b) =>
-          a < b ? -1 : a > b ? 1 : 0,
-        );
+        const sorted = [...presentDigests].sort(sortStr);
         const computed = await sha256(utf8.encode(sorted.join("\n")));
         if (computed !== fact.predicate.digestsHash) {
           problems.push({
@@ -525,11 +549,20 @@ export async function readRecord(
         }
       } else if (presentDigests.length < expectedCount) {
         const missing = expectedCount - presentDigests.length;
-        if (withheldCount < missing) {
+        if (withheldSet.size < missing) {
           problems.push({
             statement: stmtNum,
-            reason: `Silent omission detected for ${party}: checkpoint requires ${expectedCount} statements, only ${presentDigests.length} present and ${withheldCount} withheld.`,
+            reason: `Silent omission detected for ${party}: checkpoint requires ${expectedCount} statements, only ${presentDigests.length} present and ${withheldSet.size} withheld.`,
           });
+        } else if (withheldSet.size === missing) {
+          const combined = [...presentDigests, ...withheldSet].sort(sortStr);
+          const computed = await sha256(utf8.encode(combined.join("\n")));
+          if (computed !== fact.predicate.digestsHash) {
+            problems.push({
+              statement: stmtNum,
+              reason: `Checkpoint withheld digests mismatch for ${party} at sequence ${sequence}.`,
+            });
+          }
         }
       } else {
         problems.push({

@@ -19,12 +19,11 @@ statements:
 
 ```json
 {
-  "party": "example-learner",
+  "party": { "id": "example-learner", "kind": "person" },
   "name": "Maya Lin",
-  "capacity": "subject",
   "method": "observed",
   "recordedAt": "2026-05-15T10:00:00Z",
-  "nonce": "3b91…"
+  "nonce": "3b91a2c4d5e6f708192a3b4c5d6e7f80"
 }
 ```
 
@@ -43,9 +42,11 @@ Why this matters:
 
 ## Stopping credential swapping with `holderCommitment`
 
-If a degree or vaccination statement contains no name, what stops Alice from
-copying Bob's signed degree into her own file and attaching her own `core/party`
-statement?
+Copying a single signed degree into another record already fails signature
+verification because every statement is bound to its original record `id`.
+However, if a degree contains no name, what stops Alice from presenting **Bob's
+entire anonymized `.hari` file** (with Bob's `core/party` withheld) as if it
+were hers?
 
 `.hari` solves this two ways:
 
@@ -59,17 +60,21 @@ statement?
 {
   "holderCommitment": {
     "alg": "sha256",
-    "value": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    "value": "7c4a8d09ca3762af61e59520943dc26494f8941b2c7c19e1a0f3b8f91d2e3a4b"
   }
 }
 ```
 
-The issuer computes `SHA-256(salt || ":" || normalized-holder-identifier)`
-(such as legal name + date of birth or government ID) and embeds the resulting
-digest in `holderCommitment.value`, giving the holder the salt separately.
+A common pattern is for the issuer to generate a high-entropy random salt (at
+least 128 bits, kept secret and given only to the holder), compute
+`SHA-256(salt || ":" || normalized-holder-identifier)` (such as legal name +
+date of birth or government ID), and embed the digest in
+`holderCommitment.value`. *(The exact preimage convention is agreed between
+issuer and verifier; the format standardizes the `{ alg, value }` container.)*
 
-- **No PII on disk:** Anyone reading the `.hari` file sees only a salted hash—they
-  cannot brute-force who the holder is.
+- **No PII on disk:** With a secret, high-entropy random salt, anyone reading
+  the `.hari` file sees only a salted hash and cannot brute-force who the
+  holder is.
 - **Instant verification:** When the holder presents the file alongside their
   ID and salt to an employer, airline, or clinic, the verifier hashes the
   presented ID with the salt and confirms it matches `value`.

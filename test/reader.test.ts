@@ -152,7 +152,7 @@ test("refuses files that aren't ours", async () => {
   await assert.rejects(readRecord({}, keys, schemas), /isn't a .hari record/);
 });
 
-test("catches silent omissions with core/checkpoint", async () => {
+test("catches silent omissions and fabricated withheld hashes with core/checkpoint", async () => {
   const record = structuredClone(
     (await openFile(bytes("checkpoint.hari"))).record,
   ) as HariRecord;
@@ -161,4 +161,24 @@ test("catches silent omissions with core/checkpoint", async () => {
   const reading = await readRecord(record, keys, schemas);
   assert.equal(reading.problems.length, 1);
   assert.match(reading.problems[0]!.reason, /Silent omission detected/);
+
+  // Adding a random 64-hex hash to withheld must NOT bypass digestsHash verification
+  record.withheld = ["f".repeat(64)];
+  const forged = await readRecord(record, keys, schemas);
+  assert.equal(forged.problems.length, 1);
+  assert.match(forged.problems[0]!.reason, /withheld digests mismatch/);
+});
+
+test("forged unverified timestamp does not restore a compromised key (C1)", async () => {
+  const record = structuredClone(
+    (await openFile(bytes("key-lifecycle.hari"))).record,
+  ) as HariRecord;
+  record.statements[2]!.signatures[0]!.timestamp = {
+    type: "rfc3161",
+    time: "2026-01-01T00:00:00Z",
+    proof: "AAAA",
+  };
+  const reading = await readRecord(record, keys, schemas);
+  assert.equal(reading.facts[2]?.level, 0);
+  assert.equal(reading.facts[2]?.signatures[0]?.check, "revoked");
 });

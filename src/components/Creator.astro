@@ -4,9 +4,11 @@ import { STARTER_PRESETS } from "../reader/create.ts";
 
 <div class="not-content" id="creator">
   <p class="creator-note">
-    Your key and record stay on this device. This page generates an Ed25519
-    keypair and signs statements locally with WebCrypto—nothing leaves your
-    browser.
+    Everything runs locally in your browser with WebCrypto Ed25519—nothing is
+    sent over the network. The browser generates a <strong>throwaway
+    ephemeral keypair</strong> that is discarded when you leave this page (for
+    real records, store a persistent key with <a href="/guides/make/">your own
+    signer</a>).
   </p>
 
   <div class="presets" id="presets">
@@ -506,6 +508,21 @@ import { STARTER_PRESETS } from "../reader/create.ts";
   let facts: EditableFact[] = [];
   let nextUid = 1;
 
+  /** Invalidate any previously signed output whenever the draft changes (H4). */
+  function markDirty() {
+    if (!lastBundle) return;
+    lastBundle = null;
+    downloadActions.hidden = true;
+    statusBox.dataset.state = "";
+    statusBox.textContent =
+      "Changed since signing — click Sign & verify to update the signed file.";
+  }
+
+  function signedVocabulary(): string {
+    const vocab = lastBundle?.record.statements[0]?.statement.predicate.vocabulary;
+    return typeof vocab === "string" && vocab ? vocab : "record";
+  }
+
   const schemasReady = import("../generated/schemas.json").then((mod) => {
     schemas = mod.default as Schemas;
     return schemas;
@@ -554,6 +571,7 @@ import { STARTER_PRESETS } from "../reader/create.ts";
       cb.addEventListener("change", () => {
         if (cb.checked) selectedRoles.add(role);
         else selectedRoles.delete(role);
+        markDirty();
       });
       label.append(cb, document.createTextNode(role));
       roleChips.append(label);
@@ -635,6 +653,7 @@ import { STARTER_PRESETS } from "../reader/create.ts";
       select.addEventListener("change", () => {
         if (select.value) fact.predicate[name] = select.value;
         else delete fact.predicate[name];
+        markDirty();
       });
       wrap.append(select);
     } else if (prop.type === "boolean") {
@@ -654,6 +673,7 @@ import { STARTER_PRESETS } from "../reader/create.ts";
         if (select.value === "true") fact.predicate[name] = true;
         else if (select.value === "false") fact.predicate[name] = false;
         else delete fact.predicate[name];
+        markDirty();
       });
       wrap.append(select);
     } else if (prop.type === "integer" || prop.type === "number") {
@@ -668,6 +688,7 @@ import { STARTER_PRESETS } from "../reader/create.ts";
           const parsed = Number(trimmed);
           if (Number.isFinite(parsed)) fact.predicate[name] = parsed;
         }
+        markDirty();
       });
       wrap.append(input);
     } else if (isComplex(prop)) {
@@ -681,6 +702,7 @@ import { STARTER_PRESETS } from "../reader/create.ts";
         const trimmed = area.value.trim();
         if (!trimmed) {
           delete fact.predicate[name];
+          markDirty();
           return;
         }
         try {
@@ -689,6 +711,7 @@ import { STARTER_PRESETS } from "../reader/create.ts";
           // Keep invalid text until valid JSON is finished; Sign will report if needed.
           fact.predicate[name] = trimmed;
         }
+        markDirty();
       });
       wrap.append(area);
     } else if (isWide) {
@@ -700,6 +723,7 @@ import { STARTER_PRESETS } from "../reader/create.ts";
         const trimmed = area.value.trim();
         if (trimmed) fact.predicate[name] = trimmed;
         else delete fact.predicate[name];
+        markDirty();
       });
       wrap.append(area);
     } else {
@@ -711,6 +735,7 @@ import { STARTER_PRESETS } from "../reader/create.ts";
         const trimmed = input.value.trim();
         if (trimmed) fact.predicate[name] = trimmed;
         else delete fact.predicate[name];
+        markDirty();
       });
       wrap.append(input);
     }
@@ -764,6 +789,7 @@ import { STARTER_PRESETS } from "../reader/create.ts";
         fact.predicate = {};
         fact.rawText = "{}";
         fact.attachments = [];
+        markDirty();
         renderFacts();
       });
 
@@ -784,13 +810,16 @@ import { STARTER_PRESETS } from "../reader/create.ts";
         } else {
           try {
             const parsed = parseStrict(fact.rawText);
-            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-              fact.predicate = parsed as Record<string, unknown>;
+            if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+              throw new Error("Raw JSON must be a JSON object.");
             }
-          } catch {
-            // keep previous predicate
+            fact.predicate = parsed as Record<string, unknown>;
+            fact.rawMode = false;
+          } catch (err) {
+            statusBox.dataset.state = "bad";
+            statusBox.textContent = `Can't switch to Form view until Raw JSON is valid: ${err instanceof Error ? err.message : "invalid JSON"}`;
+            return;
           }
-          fact.rawMode = false;
         }
         renderFacts();
       });
@@ -801,6 +830,7 @@ import { STARTER_PRESETS } from "../reader/create.ts";
       removeBtn.textContent = "Remove";
       removeBtn.addEventListener("click", () => {
         facts = facts.filter((f) => f.uid !== fact.uid);
+        markDirty();
         renderFacts();
       });
 
@@ -815,6 +845,7 @@ import { STARTER_PRESETS } from "../reader/create.ts";
         area.value = fact.rawText;
         area.addEventListener("input", () => {
           fact.rawText = area.value;
+          markDirty();
         });
         card.append(area);
       } else {
@@ -884,6 +915,7 @@ import { STARTER_PRESETS } from "../reader/create.ts";
           buf,
         );
         fact.attachments.push(att);
+        markDirty();
         renderFacts();
       });
       fileLabel.append(fileInput);
@@ -900,6 +932,7 @@ import { STARTER_PRESETS } from "../reader/create.ts";
         del.ariaLabel = `Remove ${att.name}`;
         del.addEventListener("click", () => {
           fact.attachments = fact.attachments.filter((a) => a !== att);
+          markDirty();
           renderFacts();
         });
         pill.append(del);
@@ -1087,8 +1120,13 @@ import { STARTER_PRESETS } from "../reader/create.ts";
           },
         ]
       : [];
+    markDirty();
     renderFacts();
   });
+
+  subjectKindSelect.addEventListener("change", () => markDirty());
+  partyInput.addEventListener("input", () => markDirty());
+  keyidInput.addEventListener("input", () => markDirty());
 
   get("regen-key").addEventListener("click", async () => {
     await ensureKey(true);
@@ -1109,6 +1147,7 @@ import { STARTER_PRESETS } from "../reader/create.ts";
       rawText: "{}",
       attachments: [],
     });
+    markDirty();
     renderFacts();
   });
 
@@ -1120,7 +1159,7 @@ import { STARTER_PRESETS } from "../reader/create.ts";
       new Blob([`${JSON.stringify(lastBundle.record, null, 2)}\n`], {
         type: "application/json",
       }),
-      `${vocabSelect.value}.hari`,
+      `${signedVocabulary()}.hari`,
     );
   });
 
@@ -1129,7 +1168,7 @@ import { STARTER_PRESETS } from "../reader/create.ts";
     const bytes = packHariZip(lastBundle.record, lastBundle.attachments);
     downloadBlob(
       new Blob([bytes], { type: "application/vnd.zoptiks.hari+zip" }),
-      `${vocabSelect.value}.hari.zip`,
+      `${signedVocabulary()}.hari.zip`,
     );
   });
 
@@ -1148,10 +1187,19 @@ import { STARTER_PRESETS } from "../reader/create.ts";
     const bytes = packHariZip(lastBundle.record, lastBundle.attachments);
     let binary = "";
     for (const byte of bytes) binary += String.fromCharCode(byte);
-    sessionStorage.setItem("hari:created:name", `${vocabSelect.value}.hari.zip`);
-    sessionStorage.setItem("hari:created:zip", btoa(binary));
-    sessionStorage.setItem("hari:created:keys", JSON.stringify(lastBundle.keys));
-    location.href = "/open/?created=1";
+    try {
+      sessionStorage.setItem("hari:created:name", `${signedVocabulary()}.hari.zip`);
+      sessionStorage.setItem("hari:created:zip", btoa(binary));
+      sessionStorage.setItem("hari:created:keys", JSON.stringify(lastBundle.keys));
+      location.href = "/open/?created=1";
+    } catch {
+      sessionStorage.removeItem("hari:created:name");
+      sessionStorage.removeItem("hari:created:zip");
+      sessionStorage.removeItem("hari:created:keys");
+      statusBox.dataset.state = "bad";
+      statusBox.textContent =
+        "This bundle is too large for browser tab handoff (attachments exceed sessionStorage quota). Download .hari.zip and keys.json, then drop them into Open a file.";
+    }
   });
 
   for (const [btnId, pre] of [

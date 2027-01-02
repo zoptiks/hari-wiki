@@ -45,12 +45,15 @@ Try the live examples: [the CNC mill](/open/?file=machine),
 
 Breeders, pet owners, equine registries, zoos, and livestock operations move
 animals across clinics, borders, and owners. Veterinarians sign vaccinations
-and surgeries (Level 3 `Authoritative`), DNA laboratories sign parentage and
-clear genetic panels tied to an ISO microchip (Level 4 `Proven`), and custody
+and surgeries (Level 3 `Authoritative`), and laboratories sign DNA tests
+(`animal/genetic`), parentage (`animal/parentage`), or identity
+(`animal/identity`) with `method: "laboratory"` and an active
+`identifierChecked` tied to an ISO microchip (Level 4 `Proven`), while custody
 transfers stay intact alongside them.
 
 Try the live examples: [the cow](/open/?file=clover),
-[the Border Collie](/open/?file=dog).
+[the Border Collie](/open/?file=dog) (demonstrates Level 4 `Proven` on
+`animal/genetic`).
 
 ### 4. Portable credentials, trade logbooks & health summaries (`education`, `logbook`, `health`)
 
@@ -106,31 +109,48 @@ Try the live examples: [the case](/open/?file=case),
 
 ## Legal evidence & regulated compliance
 
+:::caution[What a .hari file does—and does not—prove legally]
+A `.hari` file proves **integrity and who signed what**, supporting hash
+authentication—it does **not** force any court to admit the record or prove
+that a signed statement is truthful. Hearsay, relevance, privilege, and a
+qualified person's written certification (plus advance notice under US FRE
+902(11)/(12)) still apply. Production legal and compliance workflows require
+hardware-backed signing keys (HSM/KMS) and verified third-party timestamps
+rather than ephemeral keys, and should wait for `v1.0` (`stable`) before
+relying on `.hari` as a sole legal archive. See
+[How it is run](/governance/#what-not-to-claim).
+:::
+
 Because every statement is signed independently, hashed canonically, and
-append-only, `.hari` maps closely to what high-stakes litigation and regulated
-compliance audits require.
+append-only, `.hari` provides cryptographic building blocks useful in
+high-stakes litigation and regulated compliance workflows.
 
 ### Federal litigation & US FRE 902(14)
 
 Under [Federal Rule of Evidence 902(14)](https://www.govinfo.gov/content/pkg/USCODE-2023-title28/html/USCODE-2023-title28-app-federalru-dup2-rule902.htm),
 electronic data copied from a device, storage medium, or file can be
 self-authenticated without live technical testimony when a qualified person
-certifies the extraction process and verifies that the copy's cryptographic
-hash matches the original.
+certifies the extraction process in compliance with FRE 902(11)/(12)
+(including reasonable advance written notice to opposing parties) and verifies
+that the copy's cryptographic hash matches the original.
 
 - **Exhibit integrity (`attachments/<sha256>`):** Every photo, email export,
   log bundle, or PDF packed inside a `.hari.zip` is content-addressed by its
   SHA-256 digest inside a signed statement.
-- **Chain of custody & forensic checks (`case/evidence`, `case/custody`, `case/check`):**
-  Every seizure, transfer, hash verification, filing, and ruling is signed by
-  the party responsible (`forensic_examiner`, `court`, `attorney`, `notary`).
-- **Proof against backdating (`signatures[].timestamp`):** Optional third-party
-  timestamps (such as RFC 3161 TSAs or transparency-log proofs) establish that
-  a signed exhibit existed before a given date—even after keys rotate or expire
-  years later. See [Keys, rotation & checkpoints](/guides/keys-and-lifecycle/).
-- **Discovery completeness (`core/checkpoint`):** A signed completeness
-  checkpoint lets opposing counsel, a court, or an auditor verify that an
-  unfavorable statement or exhibit was not silently dropped.
+- **Chain of custody & court filings (`case/evidence`, `case/custody`, `case/check`, `case/filing`):**
+  Courts sign filings, hearings, and outcomes (`court` role, Level 3);
+  custodians, examiners, and parties sign evidence intake, handoffs, and hash
+  checks (deliberately capped at Level 2 so no role overrides judicial review).
+- **Third-party timestamps (`signatures[].timestamp`):** The format reserves a
+  `timestamp` field (`rfc3161` or `rekor`) whose message imprint is the SHA-256
+  of the Ed25519 signature bytes. *(Note: v0.1 reference readers do not yet
+  verify timestamp proofs cryptographically and fail closed on unverified
+  timestamps; see [Keys, rotation & checkpoints](/guides/keys-and-lifecycle/).)*
+- **Omission checks (`core/checkpoint`):** When a signer's checkpoint is
+  present in a copy, readers verify statement counts and `digestsHash` against
+  present and `withheld` statements so missing statements or fabricated
+  withheld hashes are flagged. Dropping the checkpoint itself removes that
+  check unless the recipient knows the expected sequence.
 - **Privilege & protective-order redaction (`withheld`, `confidential`):**
   Privileged facts can be withheld from a produced copy without breaking
   signatures on the remaining record, while transparently recording how many
@@ -138,10 +158,11 @@ hash matches the original.
 
 ### Regulated compliance & long-term audit trails
 
-Across regulated fields—pharma and testing labs (FDA 21 CFR Part 11, ISO
-17025), AI governance (EU AI Act), healthcare, aviation and industrial safety,
-SOC 2 / financial controls, hardware supply chains, and carbon MRV—auditors
-require **append-only integrity (ALCOA+)** and **separation of duties**:
+Alongside organizational controls and validated procedures, `.hari` offers
+cryptographic primitives useful in regulated fields—pharma and testing labs
+(such as FDA 21 CFR Part 11 and ISO 17025 workflows), AI governance,
+healthcare, aviation and industrial safety, SOC 2 controls, hardware supply
+chains, and carbon MRV:
 
 - **Never-overwrite history:** Corrections require a
   [`core/retraction`](/reference/core/retraction/) and a new signed statement,
@@ -153,17 +174,6 @@ require **append-only integrity (ALCOA+)** and **separation of duties**:
 - **Decades-long offline archival:** Plain JSON + ZIP + Ed25519 + SHA-256
   remains independently verifiable across 7-to-50-year retention windows with
   zero SaaS vendor dependency.
-
-:::note[What a .hari file does—and does not—prove legally]
-A `.hari` file proves **integrity and who signed what**, supporting FRE 902(14)
-hash authentication—it does **not** force any court to admit the record or
-prove that a signed statement is truthful. Hearsay, relevance, privilege, and a
-qualified person's written certification still apply. Production legal and
-compliance workflows should use hardware-backed signing keys (HSM/KMS) plus
-third-party timestamps rather than ephemeral keys, and wait for `v1.0`
-(`stable`) before relying on `.hari` as a sole legal archive. See
-[How it is run](/governance/#what-not-to-claim).
-:::
 
 ---
 

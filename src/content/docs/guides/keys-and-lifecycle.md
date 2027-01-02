@@ -63,11 +63,21 @@ object to the entry in `signatures[]`:
 
 Supported `timestamp.type` values in v0.1 are `rfc3161` (X.509 Time-Stamp
 Authority tokens) and `rekor` (Sigstore transparency-log inclusion proofs).
+The timestamped message imprint is `SHA-256(base64_decode(signature.sig))`.
 
-Try [the key-lifecycle example](/open/?file=key-lifecycle): a rotated key with
-a pre-rotation RFC 3161 timestamp stays at **level 3 (Authoritative)**, while an
-untimestamped statement from a compromised key drops to **level 0
-(Unverified)**.
+:::caution[Fail-closed in v0.1 reference readers]
+A reader MUST ignore `timestamp.time` unless it has cryptographically verified
+`timestamp.proof` against a trusted TSA or transparency log. Because v0.1
+reference readers do not yet implement full ASN.1 / Rekor proof verification,
+they **fail closed** and treat unverified timestamps as absent—meaning any key
+marked `compromised` evaluates to **level 0 (Unverified)** even if an
+unverified `timestamp` object is attached.
+:::
+
+Try [the key-lifecycle example](/open/?file=key-lifecycle): a cleanly rotated
+(`superseded`) key with a pre-rotation statement stays at **level 3
+(Authoritative)**, while a statement from a `compromised` key drops to **level
+0 (Unverified)**.
 
 ## Catching silent omissions with `core/checkpoint`
 
@@ -99,14 +109,17 @@ How `digestsHash` is computed:
 4. For `sequence > 1`, include `previousCheckpoint` set to the digest of the
    prior checkpoint.
 
-When a reader verifies the record:
+When a reader verifies a record containing a `core/checkpoint`:
 
 - If all `statementCount` statements from that signer are present, it recomputes
   `digestsHash` and flags any tampering.
 - If fewer than `statementCount` are present, there must be at least
-  `statementCount - present` entries in `withheld`. If a holder dropped a
-  statement without admitting it in `withheld`, the reader raises a silent
-  omission error.
+  `statementCount - present` entries in `withheld`. When the missing count
+  equals the number of `withheld` digests, the reader recomputes `digestsHash`
+  over their union so fabricated hashes cannot bypass the check.
+- A checkpoint only catches omissions when the checkpoint itself is present in
+  the copy; dropping both a statement and the signer's checkpoint removes that
+  check unless the recipient knows the expected sequence.
 
 Try [the checkpoint example](/open/?file=checkpoint) in the browser opener.
 

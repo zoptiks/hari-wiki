@@ -258,7 +258,7 @@ export async function generateSignerKey(
 ): Promise<BrowserSigner> {
   const pair = (await globalThis.crypto.subtle.generateKey(
     "Ed25519",
-    true,
+    false,
     ["sign", "verify"],
   )) as CryptoKeyPair;
   const rawPub = new Uint8Array(
@@ -347,10 +347,11 @@ export async function buildAndSignRecord(
 
   for (const draft of options.facts) {
     const predicate: Record<string, unknown> = {
-      nonce: randomHex(16),
       recordedAt,
       method: "observed",
       ...draft.predicate,
+      // Always generate a fresh random nonce per statement (GOVERNANCE.md writer rule 1).
+      nonce: randomHex(16),
     };
     const statement: Statement = {
       _type: STATEMENT_TYPE,
